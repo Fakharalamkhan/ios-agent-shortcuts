@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Shortcuts AI</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>whatsapp</string>
+		<string>shortcuts</string>
+	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Shortcuts AI uses your microphone so you can speak commands and create voice shortcuts hands-free.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Shortcuts AI transcribes your voice on-device to turn spoken requests into actions and shortcuts.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Shortcuts AI creates Apple Reminders when you ask it to remind you about a task.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Shortcuts AI creates Apple Reminders when you ask it to remind you about a task.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Shortcuts AI adds calendar events when you ask it to schedule something.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Shortcuts AI looks up contact names on your device to pre-fill messages. Your contacts never leave your iPhone.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Shortcuts AI opens the camera with a visible capture screen when you run a quick-capture shortcut.</string>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string></string>
+	</dict>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
+</dict>
+</plist>

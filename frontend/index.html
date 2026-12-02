@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shortcuts AI — Apple-Style Agent Assistant</title>
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --card: #ffffff;
+      --text: #1d1d1f;
+      --muted: #6e6e73;
+      --accent: #0071e3;
+      --accent-soft: #e8f2fc;
+      --green: #248a3d;
+      --green-soft: #eaf7ed;
+      --amber: #b25000;
+      --amber-soft: #fff3e6;
+      --border: rgba(0, 0, 0, 0.07);
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+      --radius: 22px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 28px 16px 60px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 920px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 22px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .brand-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0071e3, #5e5ce6);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pill-btn:hover { color: var(--text); box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+
+    .hero { margin-bottom: 22px; }
+    .hero h1 {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 4px;
+    }
+    .hero p { color: var(--muted); font-size: 15px; }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+
+    /* Command Bar */
+    .command-card { margin-bottom: 20px; }
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: var(--bg);
+      border-radius: 16px;
+      padding: 8px 10px 8px 16px;
+      border: 1px solid transparent;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .input-row:focus-within {
+      background: #fff;
+      border-color: var(--accent);
+    }
+    .input-row input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+    }
+    .primary-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .primary-btn:hover { opacity: 0.9; }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .chip {
+      background: var(--bg);
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .chip:hover { background: var(--accent-soft); color: var(--accent); }
+
+    /* Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Quick Widgets */
+    .widget-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .mini-widget {
+      background: var(--bg);
+      border-radius: 16px;
+      padding: 14px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .mini-widget:hover {
+      background: #fff;
+      border-color: var(--border);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.05);
+    }
+    .mini-widget .icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      margin-bottom: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .mini-widget h3 { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+    .mini-widget span { font-size: 12px; color: var(--muted); }
+
+    /* Saved Shortcuts */
+    .shortcut-list { display: flex; flex-direction: column; gap: 10px; }
+    .shortcut-item {
+      background: var(--bg);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .shortcut-meta h4 { font-size: 14px; font-weight: 600; margin-bottom: 3px; }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .run-btn {
+      border: none;
+      background: #fff;
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 12.5px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+
+    /* Plan Output */
+    .plan-card { margin-top: 18px; display: none; }
+    .plan-card.visible { display: block; }
+    .step-item {
+      background: var(--bg);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .step-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .step-params { font-size: 13px; color: var(--muted); }
+    .privacy-box {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .status-toast {
+      background: var(--green-soft);
+      color: var(--green);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      margin-top: 10px;
+      display: none;
+    }
+    .status-toast.visible { display: block; }
+
+    /* Name Gate Modal (No Login) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(10px);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .overlay.hidden { display: none; }
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      background: #fff;
+      border-radius: 26px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.16);
+      text-align: center;
+    }
+    .modal h2 { font-size: 22px; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .modal p { font-size: 14px; color: var(--muted); margin-bottom: 18px; }
+    .modal input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+      text-align: center;
+    }
+    .modal button { width: 100%; }
+  </style>
+</head>
+<body>
+  <!-- Name-Only Welcome (No Login / Cache Only) -->
+  <div id="nameOverlay" class="overlay">
+    <div class="modal">
+      <div class="brand-dot" style="margin:0 auto 14px;width:44px;height:44px;border-radius:14px;font-size:20px;">✦</div>
+      <h2>Welcome</h2>
+      <p>No account or login needed. Enter your name to start using your in-cache AI Shortcuts.</p>
+      <input id="nameInput" type="text" placeholder="Your first name (e.g., Fakhr)" />
+      <button class="primary-btn" onclick="saveName()">Continue</button>
+    </div>
+  </div>
+
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-dot">✦</div>
+        <span>Shortcuts AI</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="badge" style="background:#eaf7ed;color:#248a3d;">Cache-Only Mode</span>
+        <button class="pill-btn" onclick="clearCache()">Clear Cache</button>
+      </div>
+    </div>
+
+    <div class="hero">
+      <h1 id="greeting">Hello</h1>
+      <p>Ask the agent to coordinate apps or turn any instruction into a quick-trigger shortcut.</p>
+    </div>
+
+    <!-- Agent Command Bar -->
+    <div class="card command-card">
+      <div class="input-row">
+        <input id="promptInput" type="text" placeholder="e.g., Message Sami: give me 30 min, I'll call back and save in reminders" />
+        <button class="primary-btn" onclick="planFromInput()">Run Agent</button>
+      </div>
+      <div class="chips">
+        <button class="chip" onclick="useSample('Send message to Sami: give me 30 min I will call back and save in reminders')">Message Sami + Reminder</button>
+        <button class="chip" onclick="useSample('When I say secret silently click picture')">Voice: "secret" → Camera</button>
+        <button class="chip" onclick="useSample('If I press two times this button write this in my notes: project review')">Double-Press → Notes</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- Apple-style Quick Action Widgets -->
+      <div class="card">
+        <div class="section-title"><span>Quick Widgets</span></div>
+        <div class="widget-grid">
+          <div class="mini-widget" onclick="useSample('Send message to Sami: give me 30 min I will call back')">
+            <div class="icon">💬</div>
+            <h3>Message</h3>
+            <span>Draft via MessageUI</span>
+          </div>
+          <div class="mini-widget" onclick="useSample('Save reminder: call Sami in 30 min')">
+            <div class="icon" style="background:#fff3e6;color:#b25000;">⏰</div>
+            <h3>Reminder</h3>
+            <span>Apple EventKit</span>
+          </div>
+          <div class="mini-widget" onclick="useSample('Write this in my notes: meeting follow-up')">
+            <div class="icon" style="background:#fef9e7;color:#9a6700;">📝</div>
+            <h3>Notes</h3>
+            <span>AppIntents / Share</span>
+          </div>
+          <div class="mini-widget" onclick="useSample('When I say secret open quick camera capture')">
+            <div class="icon" style="background:#f2f0ff;color:#5e5ce6;">📷</div>
+            <h3>Quick Capture</h3>
+            <span>Explicit iOS Camera</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cached Shortcuts -->
+      <div class="card">
+        <div class="section-title">
+          <span>Cached Shortcuts</span>
+          <button class="pill-btn" onclick="saveCurrentAsShortcut()">+ Save Last</button>
+        </div>
+        <div id="shortcutList" class="shortcut-list">
+          <p style="font-size:13px;color:var(--muted);">No shortcuts in cache yet. Run a prompt and click "+ Save Last".</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Agent Action Plan -->
+    <div id="planCard" class="card plan-card">
+      <div class="section-title">
+        <span>Agent Action Plan</span>
+        <span id="triggerBadge" class="badge">manual</span>
+      </div>
+      <div id="privacyBox" class="privacy-box" style="display:none;"></div>
+      <div id="stepsList"></div>
+      <div style="display:flex;gap:10px;margin-top:8px;">
+        <button class="primary-btn" onclick="executePlan()">Confirm &amp; Execute</button>
+        <button class="pill-btn" onclick="saveCurrentAsShortcut()">Save as Shortcut</button>
+      </div>
+      <div id="statusToast" class="status-toast"></div>
+    </div>
+  </div>
+
+  <script>
+    let lastPlan = null;
+    let lastPrompt = "";
+    const CACHE_NAME_KEY = "shortcuts_ai_user_name";
+    const CACHE_LIST_KEY = "shortcuts_ai_cached_list";
+
+    function init() {
+      const name = sessionStorage.getItem(CACHE_NAME_KEY);
+      if (name) {
+        document.getElementById("nameOverlay").classList.add("hidden");
+        document.getElementById("greeting").textContent = `Hello, ${name}`;
+      }
+      renderShortcuts();
+    }
+
+    function saveName() {
+      const val = document.getElementById("nameInput").value.trim();
+      if (!val) return;
+      sessionStorage.setItem(CACHE_NAME_KEY, val);
+      document.getElementById("nameOverlay").classList.add("hidden");
+      document.getElementById("greeting").textContent = `Hello, ${val}`;
+    }
+
+    function clearCache() {
+      sessionStorage.clear();
+      lastPlan = null;
+      lastPrompt = "";
+      document.getElementById("planCard").classList.remove("visible");
+      document.getElementById("nameInput").value = "";
+      document.getElementById("nameOverlay").classList.remove("hidden");
+      renderShortcuts();
+    }
+
+    function useSample(text) {
+      document.getElementById("promptInput").value = text;
+      planFromInput();
+    }
+
+    async function planFromInput() {
+      const prompt = document.getElementById("promptInput").value.trim();
+      if (!prompt) return;
+      lastPrompt = prompt;
+      const res = await fetch("/agent/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
+      });
+      const data = await res.json();
+      lastPlan = data;
+      renderPlan(data);
+    }
+
+    function renderPlan(plan) {
+      document.getElementById("planCard").classList.add("visible");
+      document.getElementById("statusToast").classList.remove("visible");
+      const trig = plan.trigger.value ? `${plan.trigger.type}: ${plan.trigger.value}` : plan.trigger.type;
+      document.getElementById("triggerBadge").textContent = trig;
+
+      const pBox = document.getElementById("privacyBox");
+      if (plan.privacy_notes && plan.privacy_notes.length) {
+        pBox.style.display = "block";
+        pBox.textContent = plan.privacy_notes.join(" ");
+      } else {
+        pBox.style.display = "none";
+      }
+
+      const list = document.getElementById("stepsList");
+      list.innerHTML = "";
+      plan.steps.forEach((s, i) => {
+        const div = document.createElement("div");
+        div.className = "step-item";
+        div.innerHTML = `
+          <div class="step-head">
+            <span>${i + 1}. ${s.action}</span>
+            <span class="badge">${s.ios_framework}</span>
+          </div>
+          <div class="step-params">${JSON.stringify(s.parameters)}</div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function executePlan() {
+      if (!lastPlan) return;
+      const toast = document.getElementById("statusToast");
+      toast.textContent = `Simulated iOS Execution: ${lastPlan.steps.length} step(s) dispatched cleanly.`;
+      toast.classList.add("visible");
+    }
+
+    function saveCurrentAsShortcut() {
+      if (!lastPlan || !lastPrompt) return;
+      const list = JSON.parse(sessionStorage.getItem(CACHE_LIST_KEY) || "[]");
+      list.unshift({
+        name: lastPrompt.slice(0, 36) + (lastPrompt.length > 36 ? "..." : ""),
+        prompt: lastPrompt,
+        plan: lastPlan
+      });
+      sessionStorage.setItem(CACHE_LIST_KEY, JSON.stringify(list));
+      renderShortcuts();
+    }
+
+    function renderShortcuts() {
+      const list = JSON.parse(sessionStorage.getItem(CACHE_LIST_KEY) || "[]");
+      const container = document.getElementById("shortcutList");
+      if (!list.length) {
+        container.innerHTML = `<p style="font-size:13px;color:var(--muted);">No shortcuts in cache yet. Run a prompt and click "+ Save Last".</p>`;
+        return;
+      }
+      container.innerHTML = "";
+      list.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "shortcut-item";
+        div.innerHTML = `
+          <div class="shortcut-meta">
+            <h4>${item.name}</h4>
+            <span class="badge">${item.plan.trigger.type}</span>
+          </div>
+          <button class="run-btn" onclick="runCached(${idx})">Run</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function runCached(idx) {
+      const list = JSON.parse(sessionStorage.getItem(CACHE_LIST_KEY) || "[]");
+      const item = list[idx];
+      if (!item) return;
+      lastPlan = item.plan;
+      lastPrompt = item.prompt;
+      renderPlan(item.plan);
+      executePlan();
+    }
+
+    init();
+  </script>
+</body>
+</html>

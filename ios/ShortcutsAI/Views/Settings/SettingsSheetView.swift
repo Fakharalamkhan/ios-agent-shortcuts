@@ -1,0 +1,82 @@
+import SwiftUI
+
+/// Settings Sheet (⚙️ gear) — Profile, Hybrid AI Engine (On-Device / Gemini / Claude), iOS Trigger Guide & Wipe Data.
+struct SettingsSheetView: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmReset: Bool = false
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AmbientGlassBackground()
+
+                Form {
+                    Section("Profile (On-Device Only)") {
+                        TextField("First name", text: $store.firstName)
+                        Picker("Role", selection: $store.role) {
+                            ForEach(UserRole.allCases) { r in
+                                Text(r.rawValue).tag(r)
+                            }
+                        }
+                    }
+
+                    Section("AI Planner Engine") {
+                        Picker("Mode", selection: $store.engineMode) {
+                            ForEach(EngineMode.allCases) { mode in
+                                Text(mode.rawValue).tag(mode)
+                            }
+                        }
+
+                        if store.engineMode != .onDeviceAI {
+                            TextField("Backend HTTPS URL (e.g. https://your-api.onrender.com)", text: $store.backendURL)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                        }
+
+                        Text("On-Device AI runs completely offline and free. Gemini / Claude Cloud mode uses your FastAPI + LangGraph backend for complex multi-step workflows.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Section("iOS Trigger Setup") {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("Siri: Say \"Hey Siri, Ask Shortcuts AI\"", systemImage: "mic.fill")
+                            Label("Action Button: Settings → Action Button → Shortcut → Ask Shortcuts AI", systemImage: "button.horizontal.top.press.fill")
+                            Label("Back Tap: Settings → Accessibility → Touch → Back Tap → Double Tap → Ask Shortcuts AI", systemImage: "hand.tap.fill")
+                        }
+                        .font(.caption)
+                    }
+
+                    Section("Privacy") {
+                        Button(role: .destructive) {
+                            confirmReset = true
+                        } label: {
+                            Label("Reset All Local Data", systemImage: "trash.fill")
+                        }
+                    }
+                }
+                .scrollContentBackground(.hidden)
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .fontWeight(.semibold)
+                }
+            }
+            .alert("Reset all local data?", isPresented: $confirmReset) {
+                Button("Reset", role: .destructive) {
+                    store.resetAllData()
+                    dismiss()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This clears your name, role, saved shortcuts, and session history from this iPhone.")
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+}

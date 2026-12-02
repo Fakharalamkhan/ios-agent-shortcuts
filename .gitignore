@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+*.db
+*.sqlite3
+*.p8
+.DS_Store
+ios/build/
+ios/*.xcodeproj/
+ios/DerivedData/
