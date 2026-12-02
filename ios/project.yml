@@ -1,6 +1,6 @@
 name: ShortcutsAI
 options:
-  bundleIdPrefix: com.shortcutsai
+  bundleIdPrefix: com.fakhr
   deploymentTarget:
     iOS: "18.0"
   xcodeVersion: "16.0"
@@ -27,7 +27,7 @@ targets:
       path: ShortcutsAI/Resources/Info.plist
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.shortcutsai.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.fakhr.shortcutsai
         INFOPLIST_FILE: ShortcutsAI/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
