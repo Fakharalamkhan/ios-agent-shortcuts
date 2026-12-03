@@ -3,6 +3,8 @@ import Foundation
 import Speech
 
 /// Free on-device iOS speech-to-text using SFSpeechRecognizer + AVAudioEngine.
+/// All CoreAudio / Speech framework callbacks are strictly `nonisolated` so Swift 6
+/// never triggers a `@MainActor` runtime assertion crash on background audio threads.
 @MainActor
 final class SpeechService: ObservableObject {
     @Published var isListening: Bool = false
@@ -24,11 +26,13 @@ final class SpeechService: ObservableObject {
 
     func startListening() async {
         errorMessage = nil
-        let authStatus = await withCheckedContinuation { cont in
-            SFSpeechRecognizer.requestAuthorization { status in
-                cont.resume(returning: status)
-            }
+
+        guard let recognizer, recognizer.isAvailable else {
+            errorMessage = "Speech recognition is currently unavailable on this device."
+            return
         }
+
+        let authStatus = await Self.requestSpeechAuthorization()
         guard authStatus == .authorized else {
             errorMessage = "Allow Speech Recognition in Settings to use Voice Mode."
             return
@@ -45,7 +49,7 @@ final class SpeechService: ObservableObject {
 
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
 
             let req = SFSpeechAudioBufferRecognitionRequest()
@@ -53,23 +57,20 @@ final class SpeechService: ObservableObject {
             self.request = req
 
             let inputNode = audioEngine.inputNode
-            let format = inputNode.outputFormat(forBus: 0)
             inputNode.removeTap(onBus: 0)
-            inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-                req.append(buffer)
-            }
+            Self.installAudioTap(on: inputNode, request: req)
 
             audioEngine.prepare()
             try audioEngine.start()
             isListening = true
 
-            recognitionTask = recognizer?.recognitionTask(with: req) { [weak self] result, error in
+            recognitionTask = Self.startRecognitionTask(recognizer: recognizer, request: req) { [weak self] text, isFinal, hasError in
                 Task { @MainActor in
                     guard let self else { return }
-                    if let result {
-                        self.transcript = result.bestTranscription.formattedString
+                    if let text {
+                        self.transcript = text
                     }
-                    if error != nil || (result?.isFinal ?? false) {
+                    if hasError || isFinal {
                         self.stopListening()
                     }
                 }
@@ -81,12 +82,48 @@ final class SpeechService: ObservableObject {
     }
 
     func stopListening() {
-        audioEngine.stop()
+        if audioEngine.isRunning {
+            audioEngine.stop()
+        }
         audioEngine.inputNode.removeTap(onBus: 0)
         request?.endAudio()
         request = nil
         recognitionTask?.cancel()
         recognitionTask = nil
         isListening = false
+    }
+
+    // MARK: - Nonisolated Audio & Speech Helpers (Safe on Background Threads)
+
+    private nonisolated static func requestSpeechAuthorization() async -> SFSpeechRecognizerAuthorizationStatus {
+        await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { status in
+                continuation.resume(returning: status)
+            }
+        }
+    }
+
+    private nonisolated static func installAudioTap(
+        on inputNode: AVAudioInputNode,
+        request: SFSpeechAudioBufferRecognitionRequest
+    ) {
+        let busFormat = inputNode.outputFormat(forBus: 0)
+        let format: AVAudioFormat? = (busFormat.sampleRate > 0 && busFormat.channelCount > 0) ? busFormat : nil
+        inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            request.append(buffer)
+        }
+    }
+
+    private nonisolated static func startRecognitionTask(
+        recognizer: SFSpeechRecognizer,
+        request: SFSpeechAudioBufferRecognitionRequest,
+        onUpdate: @escaping @Sendable (String?, Bool, Bool) -> Void
+    ) -> SFSpeechRecognitionTask {
+        recognizer.recognitionTask(with: request) { result, error in
+            let text = result?.bestTranscription.formattedString
+            let isFinal = result?.isFinal ?? false
+            let hasError = error != nil
+            onUpdate(text, isFinal, hasError)
+        }
     }
 }
