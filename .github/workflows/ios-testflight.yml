@@ -18,8 +18,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select Xcode 16
-        run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer || xcode-select -p
+      - name: Check Xcode version
+        run: xcode-select -p && xcodebuild -version
 
       - name: Install XcodeGen
         run: brew install xcodegen
