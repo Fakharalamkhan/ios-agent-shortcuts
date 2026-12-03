@@ -23,8 +23,6 @@ targets:
       - path: ShortcutsAI
         excludes:
           - Resources/Info.plist
-    info:
-      path: ShortcutsAI/Resources/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.fakhr.shortcutsai
