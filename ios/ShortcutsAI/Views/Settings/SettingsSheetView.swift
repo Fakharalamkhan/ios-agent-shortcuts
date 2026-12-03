@@ -6,6 +6,8 @@ struct SettingsSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset: Bool = false
 
+    private let rowBg = Color(hex: 0x141526).opacity(0.84)
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -20,6 +22,7 @@ struct SettingsSheetView: View {
                             }
                         }
                     }
+                    .listRowBackground(rowBg)
 
                     Section("AI Planner Engine") {
                         Picker("Mode", selection: $store.engineMode) {
@@ -37,17 +40,21 @@ struct SettingsSheetView: View {
 
                         Text("On-Device AI runs completely offline and free. Gemini / Claude Cloud mode uses your FastAPI + LangGraph backend for complex multi-step workflows.")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(GlassTheme.textSecondary)
                     }
+                    .listRowBackground(rowBg)
 
                     Section("iOS Trigger Setup") {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 10) {
                             Label("Siri: Say \"Hey Siri, Ask Shortcuts AI\"", systemImage: "mic.fill")
                             Label("Action Button: Settings → Action Button → Shortcut → Ask Shortcuts AI", systemImage: "button.horizontal.top.press.fill")
                             Label("Back Tap: Settings → Accessibility → Touch → Back Tap → Double Tap → Ask Shortcuts AI", systemImage: "hand.tap.fill")
                         }
                         .font(.caption)
+                        .foregroundStyle(.white.opacity(0.9))
+                        .padding(.vertical, 4)
                     }
+                    .listRowBackground(rowBg)
 
                     Section("Privacy") {
                         Button(role: .destructive) {
@@ -56,6 +63,7 @@ struct SettingsSheetView: View {
                             Label("Reset All Local Data", systemImage: "trash.fill")
                         }
                     }
+                    .listRowBackground(rowBg)
                 }
                 .scrollContentBackground(.hidden)
             }
@@ -77,6 +85,7 @@ struct SettingsSheetView: View {
                 Text("This clears your name, role, saved shortcuts, and session history from this iPhone.")
             }
         }
+        .tint(GlassTheme.lavenderGlow)
         .preferredColorScheme(.dark)
     }
 }

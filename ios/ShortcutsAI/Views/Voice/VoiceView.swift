@@ -9,8 +9,12 @@ struct VoiceView: View {
     @State private var isPlanning: Bool = false
     @State private var pulseScale: CGFloat = 1.0
 
+    private var canConfirm: Bool {
+        !speech.transcript.isEmpty || plannedAction != nil
+    }
+
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             // Top bar matching the design reference
             HStack {
                 Button {
@@ -21,7 +25,8 @@ struct VoiceView: View {
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 40, height: 40)
-                        .background(Circle().fill(Color.white.opacity(0.1)))
+                        .background(Circle().fill(GlassTheme.cardTint))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
 
@@ -35,30 +40,32 @@ struct VoiceView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "bolt.fill")
                         .font(.caption)
+                        .foregroundStyle(GlassTheme.warmChampagne)
                     Text("\(store.shortcuts.count)")
                         .font(.caption.weight(.bold).monospacedDigit())
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(Capsule().fill(Color.white.opacity(0.12)))
+                .background(Capsule().fill(GlassTheme.cardTint))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
             }
             .padding(.top, 8)
 
-            Spacer(minLength: 10)
+            Spacer(minLength: 4)
 
-            // Animated Friendly Robot Mascot Orb
+            // Animated Friendly Robot Mascot Orb (compacts smoothly when Action Card appears)
             ZStack {
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [GlassTheme.warmChampagne.opacity(0.5), GlassTheme.violetGlow.opacity(0.28), .clear],
+                            colors: [GlassTheme.warmChampagne.opacity(0.45), GlassTheme.violetGlow.opacity(0.28), .clear],
                             center: .center,
                             startRadius: 15,
-                            endRadius: 120
+                            endRadius: 110
                         )
                     )
-                    .frame(width: 220, height: 220)
+                    .frame(width: 200, height: 200)
                     .scaleEffect(speech.isListening ? pulseScale : 1.0)
                     .animation(
                         speech.isListening
@@ -67,7 +74,6 @@ struct VoiceView: View {
                         value: pulseScale
                     )
 
-                // Stylized robot head + visor
                 VStack(spacing: 6) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 34, style: .continuous)
@@ -81,12 +87,10 @@ struct VoiceView: View {
                             .frame(width: 112, height: 92)
                             .shadow(color: GlassTheme.violetGlow.opacity(0.6), radius: 18, x: 0, y: 8)
 
-                        // Dark visor screen
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .fill(Color(hex: 0x10111A))
                             .frame(width: 84, height: 54)
 
-                        // Glowing eyes + smile
                         VStack(spacing: 6) {
                             HStack(spacing: 20) {
                                 Circle().fill(Color(hex: 0xC8FF6B)).frame(width: 10, height: 10)
@@ -98,7 +102,6 @@ struct VoiceView: View {
                         }
                     }
 
-                    // Floating body pod
                     Capsule()
                         .fill(
                             LinearGradient(
@@ -111,20 +114,23 @@ struct VoiceView: View {
                         .opacity(0.92)
                 }
             }
+            .scaleEffect(plannedAction == nil ? 1.0 : 0.68)
+            .frame(height: plannedAction == nil ? 185 : 118)
+            .animation(.spring(response: 0.35, dampingFraction: 0.85), value: plannedAction != nil)
             .onChange(of: speech.isListening) { _, listening in
                 pulseScale = listening ? 1.16 : 1.0
             }
 
             // Headline / Live Transcript
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 Text(speech.isListening ? "Listening..." : "Just Speak, I'll Handle It")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(.system(size: plannedAction == nil ? 24 : 20, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
 
                 if !speech.transcript.isEmpty {
                     Text("“\(speech.transcript)”")
-                        .font(.body.weight(.medium))
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(GlassTheme.warmChampagne)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 12)
@@ -162,10 +168,10 @@ struct VoiceView: View {
                         }
                     )
                 }
-                .frame(maxHeight: 240)
+                .frame(maxHeight: 260)
             }
 
-            Spacer(minLength: 10)
+            Spacer(minLength: 6)
 
             // Bottom ✕ / 🎙 / ✓ controls matching the design reference
             HStack(spacing: 36) {
@@ -179,8 +185,8 @@ struct VoiceView: View {
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 54, height: 54)
-                        .background(Circle().fill(Color.white.opacity(0.14)))
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
+                        .background(Circle().fill(GlassTheme.cardTint))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.20), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
 
@@ -208,23 +214,24 @@ struct VoiceView: View {
                 } label: {
                     Image(systemName: "checkmark")
                         .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(plannedAction != nil ? GlassTheme.background : .white.opacity(0.5))
+                        .foregroundStyle(.white)
                         .frame(width: 54, height: 54)
                         .background(
                             Circle().fill(
-                                plannedAction != nil
-                                    ? AnyShapeStyle(GlassTheme.accentGradient)
-                                    : AnyShapeStyle(Color.white.opacity(0.14))
+                                canConfirm
+                                    ? AnyShapeStyle(GlassTheme.ctaGradient)
+                                    : AnyShapeStyle(GlassTheme.cardTint)
                             )
                         )
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                        .opacity(canConfirm ? 1.0 : 0.45)
                 }
-                .disabled(speech.transcript.isEmpty && plannedAction == nil)
+                .disabled(!canConfirm)
                 .buttonStyle(.plain)
             }
             .padding(.bottom, 108)
         }
-        .padding(.horizontal, 22)
+        .padding(.horizontal, 20)
         .onDisappear {
             speech.stopListening()
         }

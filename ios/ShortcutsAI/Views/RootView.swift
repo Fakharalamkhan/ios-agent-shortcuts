@@ -65,9 +65,15 @@ struct RootView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
-                        .background(Capsule().fill(.ultraThinMaterial))
+                        .background(
+                            ZStack {
+                                Capsule().fill(.ultraThinMaterial)
+                                Capsule().fill(Color(hex: 0x141526).opacity(0.88))
+                            }
+                        )
+                        .clipShape(Capsule())
                         .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
-                        .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
+                        .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
                         .padding(.top, 8)
                     Spacer()
                 }

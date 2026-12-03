@@ -4,28 +4,45 @@ enum GlassTheme {
     // Core dark obsidian & violet palette matching the design reference
     static let background = Color(hex: 0x090910)
     static let violetGlow = Color(hex: 0x6D5BFF)
-    static let lavenderGlow = Color(hex: 0x9C8BFF)
+    static let lavenderGlow = Color(hex: 0xA292FF)
     static let warmChampagne = Color(hex: 0xE7B89C)
-    static let cardFill = Color.white.opacity(0.08)
-    static let cardFillStrong = Color.white.opacity(0.13)
+
+    // Rich dark frosted-glass surfaces (prevents milky gray washout over bright glow orbs)
+    static let cardTint = Color(hex: 0x121322).opacity(0.78)
+    static let cardTintSelected = Color(hex: 0x1C193B).opacity(0.86)
+    static let innerSurface = Color.white.opacity(0.06)
+    static let innerBorder = Color.white.opacity(0.12)
+    static let inputWell = Color(hex: 0x0B0C16).opacity(0.62)
     static let cardBorder = Color.white.opacity(0.16)
+
+    // High-contrast typography tokens
     static let textPrimary = Color.white
-    static let textSecondary = Color.white.opacity(0.68)
-    static let textMuted = Color.white.opacity(0.45)
+    static let textSecondary = Color.white.opacity(0.78)
+    static let textMuted = Color.white.opacity(0.56)
     static let success = Color(hex: 0x4CD964)
     static let warning = Color(hex: 0xFFB86C)
 
     static var accentGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(hex: 0x8F7BFF), Color(hex: 0x6355FF), Color(hex: 0xE7B89C)],
+            colors: [Color(hex: 0x9B89FF), Color(hex: 0x6355FF), Color(hex: 0xE7B89C)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
     }
 
-    static var pillGradient: LinearGradient {
+    /// High-contrast primary CTA gradient designed for crisp `.white` text.
+    static var ctaGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(hex: 0x7D6BFF).opacity(0.85), Color(hex: 0xA896FF).opacity(0.55)],
+            colors: [Color(hex: 0x7E6BFF), Color(hex: 0x5B49F5)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    /// Top-edge specular highlight border for authentic Apple dark glass.
+    static var specularBorder: LinearGradient {
+        LinearGradient(
+            colors: [.white.opacity(0.28), .white.opacity(0.10), .white.opacity(0.04)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -33,7 +50,7 @@ enum GlassTheme {
 }
 
 /// Ambient multi-orb backdrop matching the purple + warm champagne glass aesthetic.
-/// Uses `.background` + `.clipped()` so large blur orbs NEVER expand the parent ZStack width beyond the screen.
+/// Uses `.overlay` + `.clipped()` so large blur orbs NEVER expand the parent ZStack width beyond the screen.
 struct AmbientGlassBackground: View {
     var warmCenter: Bool = false
 
@@ -41,11 +58,10 @@ struct AmbientGlassBackground: View {
         GlassTheme.background
             .overlay {
                 ZStack {
-                    // Top-left violet glow
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [GlassTheme.violetGlow.opacity(0.55), .clear],
+                                colors: [GlassTheme.violetGlow.opacity(0.52), .clear],
                                 center: .center,
                                 startRadius: 10,
                                 endRadius: 240
@@ -55,11 +71,10 @@ struct AmbientGlassBackground: View {
                         .offset(x: -110, y: -250)
                         .blur(radius: 30)
 
-                    // Top-right lavender mist
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [GlassTheme.lavenderGlow.opacity(0.42), .clear],
+                                colors: [GlassTheme.lavenderGlow.opacity(0.38), .clear],
                                 center: .center,
                                 startRadius: 10,
                                 endRadius: 220
@@ -69,11 +84,10 @@ struct AmbientGlassBackground: View {
                         .offset(x: 120, y: -210)
                         .blur(radius: 35)
 
-                    // Warm champagne center/bottom aura
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [GlassTheme.warmChampagne.opacity(warmCenter ? 0.42 : 0.28), .clear],
+                                colors: [GlassTheme.warmChampagne.opacity(warmCenter ? 0.38 : 0.25), .clear],
                                 center: .center,
                                 startRadius: 10,
                                 endRadius: 240
@@ -83,11 +97,10 @@ struct AmbientGlassBackground: View {
                         .offset(x: warmCenter ? 0 : -40, y: warmCenter ? 20 : 270)
                         .blur(radius: 40)
 
-                    // Bottom-right indigo depth
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [GlassTheme.violetGlow.opacity(0.35), .clear],
+                                colors: [GlassTheme.violetGlow.opacity(0.32), .clear],
                                 center: .center,
                                 startRadius: 10,
                                 endRadius: 220
@@ -107,33 +120,36 @@ struct AmbientGlassBackground: View {
 struct GlassCardModifier: ViewModifier {
     var cornerRadius: CGFloat = 24
     var isSelected: Bool = false
+    var accentTint: Color? = nil
 
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
             .background(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(isSelected ? GlassTheme.cardFillStrong : GlassTheme.cardFill)
-                    )
+                ZStack {
+                    shape.fill(.ultraThinMaterial)
+                    shape.fill(isSelected ? GlassTheme.cardTintSelected : GlassTheme.cardTint)
+                    if isSelected, let accentTint {
+                        shape.fill(accentTint.opacity(0.14))
+                    }
+                }
             )
+            .clipShape(shape)
             .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        isSelected
-                            ? AnyShapeStyle(GlassTheme.accentGradient)
-                            : AnyShapeStyle(GlassTheme.cardBorder),
-                        lineWidth: isSelected ? 1.8 : 1
-                    )
+                shape.strokeBorder(
+                    isSelected
+                        ? AnyShapeStyle(GlassTheme.accentGradient)
+                        : AnyShapeStyle(GlassTheme.specularBorder),
+                    lineWidth: isSelected ? 1.6 : 1
+                )
             )
-            .shadow(color: .black.opacity(0.35), radius: 18, x: 0, y: 10)
+            .shadow(color: .black.opacity(0.38), radius: 18, x: 0, y: 10)
     }
 }
 
 extension View {
-    func glassCard(cornerRadius: CGFloat = 24, isSelected: Bool = false) -> some View {
-        modifier(GlassCardModifier(cornerRadius: cornerRadius, isSelected: isSelected))
+    func glassCard(cornerRadius: CGFloat = 24, isSelected: Bool = false, accentTint: Color? = nil) -> some View {
+        modifier(GlassCardModifier(cornerRadius: cornerRadius, isSelected: isSelected, accentTint: accentTint))
     }
 }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Floating 4-icon frosted glass bottom dock matching the design reference.
+/// Floating 4-icon dark frosted-glass bottom dock matching the design reference.
 struct FloatingDock: View {
     @Binding var selectedTab: MainTab
 
@@ -33,6 +33,7 @@ struct FloatingDock: View {
                                     )
                                 )
                                 .frame(width: 48, height: 48)
+                                .overlay(Circle().strokeBorder(Color.white.opacity(0.45), lineWidth: 1))
                                 .shadow(color: GlassTheme.warmChampagne.opacity(0.55), radius: 12, x: 0, y: 2)
                         } else {
                             Circle()
@@ -42,7 +43,7 @@ struct FloatingDock: View {
 
                         Image(systemName: item.icon)
                             .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(active ? GlassTheme.background : Color.white.opacity(0.75))
+                            .foregroundStyle(active ? GlassTheme.background : Color.white.opacity(0.78))
                     }
                 }
                 .accessibilityLabel(item.label)
@@ -52,11 +53,13 @@ struct FloatingDock: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(
-            Capsule()
-                .fill(.ultraThinMaterial)
-                .overlay(Capsule().fill(Color.white.opacity(0.08)))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+            ZStack {
+                Capsule().fill(.ultraThinMaterial)
+                Capsule().fill(Color(hex: 0x101120).opacity(0.84))
+            }
         )
-        .shadow(color: .black.opacity(0.45), radius: 22, x: 0, y: 12)
+        .clipShape(Capsule())
+        .overlay(Capsule().strokeBorder(GlassTheme.specularBorder, lineWidth: 1))
+        .shadow(color: .black.opacity(0.50), radius: 22, x: 0, y: 12)
     }
 }

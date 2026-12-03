@@ -37,6 +37,7 @@ struct HomeView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "sparkles")
                                 .font(.caption.weight(.semibold))
+                                .foregroundStyle(GlassTheme.lavenderGlow)
                             Text(store.engineMode.shortLabel)
                                 .font(.caption.weight(.semibold))
                             Image(systemName: "chevron.down")
@@ -47,8 +48,8 @@ struct HomeView: View {
                         .padding(.vertical, 9)
                         .background(
                             Capsule()
-                                .fill(Color.white.opacity(0.14))
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                                .fill(GlassTheme.cardTint)
+                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                         )
                     }
 
@@ -61,17 +62,19 @@ struct HomeView: View {
                             .font(.system(size: 16))
                             .foregroundStyle(.white)
                             .frame(width: 38, height: 38)
-                            .background(Circle().fill(Color.white.opacity(0.12)))
+                            .background(Circle().fill(GlassTheme.cardTint))
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
 
                     ZStack {
                         Circle()
-                            .fill(GlassTheme.accentGradient)
+                            .fill(GlassTheme.ctaGradient)
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
                             .frame(width: 38, height: 38)
                         Text(String((store.firstName.isEmpty ? "F" : store.firstName).prefix(1)).uppercased())
                             .font(.subheadline.weight(.bold))
-                            .foregroundStyle(GlassTheme.background)
+                            .foregroundStyle(.white)
                     }
                 }
                 .padding(.top, 8)
@@ -90,9 +93,14 @@ struct HomeView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(GlassTheme.textMuted)
-                    TextField("Search shortcuts...", text: $searchText)
-                        .foregroundStyle(.white)
-                        .font(.subheadline)
+                    TextField(
+                        "",
+                        text: $searchText,
+                        prompt: Text("Search shortcuts...").foregroundStyle(GlassTheme.textMuted)
+                    )
+                    .foregroundStyle(.white)
+                    .tint(GlassTheme.lavenderGlow)
+                    .font(.subheadline)
                     if !searchText.isEmpty {
                         Button { searchText = "" } label: {
                             Image(systemName: "xmark.circle.fill")
@@ -117,7 +125,15 @@ struct HomeView: View {
                             Text("+ New")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(GlassTheme.lavenderGlow)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(
+                                    Capsule()
+                                        .fill(GlassTheme.violetGlow.opacity(0.22))
+                                        .overlay(Capsule().strokeBorder(GlassTheme.lavenderGlow.opacity(0.35), lineWidth: 1))
+                                )
                         }
+                        .buttonStyle(.plain)
                     }
 
                     if filteredShortcuts.isEmpty {
@@ -165,10 +181,18 @@ struct HomeView: View {
                             Text("Tap any shortcut above or open Voice to run your first action. History clears when you close the app.")
                                 .font(.caption)
                                 .foregroundStyle(GlassTheme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.06)))
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(GlassTheme.innerSurface)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
+                                )
+                        )
                     } else {
                         VStack(spacing: 10) {
                             ForEach(filteredRecent.prefix(5)) { action in
@@ -176,8 +200,11 @@ struct HomeView: View {
                                     Image(systemName: action.category.symbol)
                                         .font(.subheadline)
                                         .foregroundStyle(GlassTheme.warmChampagne)
-                                        .frame(width: 34, height: 34)
-                                        .background(Circle().fill(Color.white.opacity(0.09)))
+                                        .frame(width: 36, height: 36)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .fill(Color.white.opacity(0.08))
+                                        )
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(action.title)
                                             .font(.subheadline.weight(.semibold))
@@ -191,7 +218,14 @@ struct HomeView: View {
                                     Spacer()
                                 }
                                 .padding(12)
-                                .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.06)))
+                                .background(
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .fill(GlassTheme.innerSurface)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
+                                        )
+                                )
                             }
                         }
                     }
@@ -200,8 +234,9 @@ struct HomeView: View {
                 .glassCard(cornerRadius: 24)
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 110)
+            .padding(.bottom, 120)
         }
+        .scrollDismissesKeyboard(.interactively)
         .sheet(isPresented: $showSettings) {
             SettingsSheetView()
                 .environmentObject(store)
@@ -209,7 +244,11 @@ struct HomeView: View {
     }
 
     private func shortcutCard(_ shortcut: SavedShortcut) -> some View {
-        Button {
+        let triggerText = shortcut.trigger.type == .voicePhrase && !shortcut.trigger.value.isEmpty
+            ? "“\(shortcut.trigger.value)”"
+            : shortcut.trigger.type.displayName
+
+        return Button {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             Task {
                 _ = await NativeExecutor.shared.execute(plan: shortcut.plan, store: store)
@@ -217,15 +256,30 @@ struct HomeView: View {
         } label: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Image(systemName: shortcut.symbol)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(GlassTheme.violetGlow.opacity(0.35)))
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(GlassTheme.violetGlow.opacity(0.28))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(GlassTheme.lavenderGlow.opacity(0.35), lineWidth: 1)
+                            )
+                            .frame(width: 38, height: 38)
+                        Image(systemName: shortcut.symbol)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+
                     Spacer()
-                    Image(systemName: "play.fill")
-                        .font(.caption2)
-                        .foregroundStyle(GlassTheme.warmChampagne)
+
+                    ZStack {
+                        Circle()
+                            .fill(GlassTheme.warmChampagne.opacity(0.16))
+                            .overlay(Circle().strokeBorder(GlassTheme.warmChampagne.opacity(0.35), lineWidth: 1))
+                            .frame(width: 28, height: 28)
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(GlassTheme.warmChampagne)
+                    }
                 }
 
                 Text(shortcut.name)
@@ -234,20 +288,21 @@ struct HomeView: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 2)
 
-                Label(
-                    shortcut.trigger.type == .voicePhrase && !shortcut.trigger.value.isEmpty
-                        ? "“\(shortcut.trigger.value)”"
-                        : shortcut.trigger.type.displayName,
-                    systemImage: shortcut.trigger.type.symbol
-                )
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(GlassTheme.textSecondary)
-                .lineLimit(1)
+                HStack(spacing: 5) {
+                    Image(systemName: shortcut.trigger.type.symbol)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(GlassTheme.lavenderGlow)
+                    Text(triggerText)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(GlassTheme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
             }
             .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 136, maxHeight: 136, alignment: .topLeading)
             .glassCard(cornerRadius: 22)
         }
         .buttonStyle(.plain)
@@ -263,15 +318,24 @@ struct HomeView: View {
     private func filterChip(title: String, type: ActionType?) -> some View {
         let active = selectedFilter == type
         return Button {
-            selectedFilter = type
+            withAnimation(.easeInOut(duration: 0.2)) {
+                selectedFilter = type
+            }
         } label: {
             Text(title)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(active ? GlassTheme.background : .white.opacity(0.8))
+                .foregroundStyle(.white)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(
-                    Capsule().fill(active ? Color.white : Color.white.opacity(0.1))
+                    Capsule()
+                        .fill(active ? AnyShapeStyle(GlassTheme.ctaGradient) : AnyShapeStyle(GlassTheme.innerSurface))
+                        .overlay(
+                            Capsule().strokeBorder(
+                                active ? Color.white.opacity(0.25) : GlassTheme.innerBorder,
+                                lineWidth: 1
+                            )
+                        )
                 )
         }
         .buttonStyle(.plain)

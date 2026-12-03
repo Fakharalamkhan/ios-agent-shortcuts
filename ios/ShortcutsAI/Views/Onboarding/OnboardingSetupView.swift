@@ -23,7 +23,8 @@ struct OnboardingSetupView: View {
                                     .font(.system(size: 16, weight: .semibold))
                                     .foregroundStyle(.white)
                                     .frame(width: 40, height: 40)
-                                    .background(Circle().fill(Color.white.opacity(0.1)))
+                                    .background(Circle().fill(GlassTheme.cardTint))
+                                    .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                             }
                             .buttonStyle(.plain)
 
@@ -34,7 +35,8 @@ struct OnboardingSetupView: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 7)
-                                .background(Capsule().fill(Color.white.opacity(0.12)))
+                                .background(Capsule().fill(GlassTheme.cardTint))
+                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                         }
                         .padding(.top, 8)
 
@@ -58,11 +60,17 @@ struct OnboardingSetupView: View {
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(GlassTheme.textMuted)
 
-                            TextField("e.g. Fakhr", text: $firstName)
-                                .font(.body.weight(.medium))
-                                .foregroundStyle(.white)
-                                .padding(15)
-                                .glassCard(cornerRadius: 18)
+                            TextField(
+                                "",
+                                text: $firstName,
+                                prompt: Text("e.g. Fakhr").foregroundStyle(GlassTheme.textMuted)
+                            )
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(.white)
+                            .tint(GlassTheme.lavenderGlow)
+                            .submitLabel(.done)
+                            .padding(15)
+                            .glassCard(cornerRadius: 18)
                         }
 
                         // Preferred quick trigger
@@ -75,14 +83,26 @@ struct OnboardingSetupView: View {
                                 let active = selectedTrigger == trigger
                                 Button {
                                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                    selectedTrigger = trigger
+                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                                        selectedTrigger = trigger
+                                    }
                                 } label: {
                                     HStack(spacing: 12) {
-                                        Image(systemName: trigger.symbol)
-                                            .font(.system(size: 17, weight: .semibold))
-                                            .foregroundStyle(active ? GlassTheme.warmChampagne : .white)
-                                            .frame(width: 36, height: 36)
-                                            .background(Circle().fill(Color.white.opacity(0.1)))
+                                        ZStack {
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .fill(GlassTheme.violetGlow.opacity(active ? 0.30 : 0.14))
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                        .strokeBorder(
+                                                            active ? GlassTheme.lavenderGlow.opacity(0.45) : Color.white.opacity(0.12),
+                                                            lineWidth: 1
+                                                        )
+                                                )
+                                                .frame(width: 40, height: 40)
+                                            Image(systemName: trigger.symbol)
+                                                .font(.system(size: 17, weight: .semibold))
+                                                .foregroundStyle(active ? GlassTheme.warmChampagne : .white)
+                                        }
 
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(trigger.displayName)
@@ -93,13 +113,20 @@ struct OnboardingSetupView: View {
                                                 .foregroundStyle(GlassTheme.textSecondary)
                                                 .fixedSize(horizontal: false, vertical: true)
                                         }
+
                                         Spacer()
+
                                         if active {
                                             Image(systemName: "checkmark.circle.fill")
+                                                .font(.system(size: 22))
                                                 .foregroundStyle(GlassTheme.warmChampagne)
+                                        } else {
+                                            Circle()
+                                                .strokeBorder(Color.white.opacity(0.22), lineWidth: 1.5)
+                                                .frame(width: 22, height: 22)
                                         }
                                     }
-                                    .padding(13)
+                                    .padding(14)
                                     .glassCard(cornerRadius: 18, isSelected: active)
                                 }
                                 .buttonStyle(.plain)
@@ -116,8 +143,16 @@ struct OnboardingSetupView: View {
                                 .foregroundStyle(GlassTheme.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .padding(12)
-                        .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.06)))
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(GlassTheme.cardTint)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
+                                )
+                        )
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 16)

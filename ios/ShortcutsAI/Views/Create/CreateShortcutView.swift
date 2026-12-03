@@ -11,9 +11,13 @@ struct CreateShortcutView: View {
     @State private var previewPlan: ActionPlan?
     @State private var isPlanning: Bool = false
 
+    private var canPreview: Bool {
+        !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isPlanning
+    }
+
     private let templates: [(title: String, prompt: String, trigger: TriggerType)] = [
         ("Call Back Sami", "Message Sami: give me 30 min, I'll call back and remind me in 30 minutes", .voicePhrase),
-        ("Quick Lecture Note", "Write this in my notes: ", .backTap),
+        ("Quick Lecture Note", "Write this in my notes: Key lecture takeaway", .backTap),
         ("Quick Camera Snap", "Open quick camera capture", .actionButton)
     ]
 
@@ -27,6 +31,7 @@ struct CreateShortcutView: View {
                     Text("Describe what should happen, pick a trigger, and save it on your iPhone.")
                         .font(.subheadline)
                         .foregroundStyle(GlassTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 12)
 
@@ -39,12 +44,21 @@ struct CreateShortcutView: View {
                                 prompt = tpl.prompt
                                 selectedTrigger = tpl.trigger
                             } label: {
-                                Text(tpl.title)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                    .background(Capsule().fill(Color.white.opacity(0.12)))
+                                HStack(spacing: 5) {
+                                    Image(systemName: "sparkles")
+                                        .font(.caption2)
+                                        .foregroundStyle(GlassTheme.lavenderGlow)
+                                    Text(tpl.title)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(
+                                    Capsule()
+                                        .fill(GlassTheme.cardTint)
+                                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                                )
                             }
                             .buttonStyle(.plain)
                         }
@@ -52,15 +66,27 @@ struct CreateShortcutView: View {
                 }
 
                 // Name + Instruction Card
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("SHORTCUT NAME")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(GlassTheme.textMuted)
-                        TextField("e.g. Call Back Sami", text: $name)
-                            .foregroundStyle(.white)
-                            .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.07)))
+                        TextField(
+                            "",
+                            text: $name,
+                            prompt: Text("e.g. Call Back Sami").foregroundStyle(GlassTheme.textMuted)
+                        )
+                        .foregroundStyle(.white)
+                        .tint(GlassTheme.lavenderGlow)
+                        .padding(13)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(GlassTheme.inputWell)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
+                                )
+                        )
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
@@ -72,18 +98,26 @@ struct CreateShortcutView: View {
                                 Text("e.g. Message Sami I'll call back in 30 min and remind me")
                                     .font(.subheadline)
                                     .foregroundStyle(GlassTheme.textMuted)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 16)
+                                    .padding(.horizontal, 15)
+                                    .padding(.vertical, 18)
                                     .allowsHitTesting(false)
                             }
                             TextEditor(text: $prompt)
                                 .scrollContentBackground(.hidden)
                                 .foregroundStyle(.white)
+                                .tint(GlassTheme.lavenderGlow)
                                 .font(.subheadline)
-                                .frame(minHeight: 88)
+                                .frame(minHeight: 92)
                                 .padding(10)
                         }
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.07)))
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(GlassTheme.inputWell)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
+                                )
+                        )
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -96,15 +130,24 @@ struct CreateShortcutView: View {
                                 ForEach([TriggerType.voicePhrase, .actionButton, .backTap, .manual]) { trig in
                                     let active = selectedTrigger == trig
                                     Button {
-                                        selectedTrigger = trig
+                                        withAnimation(.easeInOut(duration: 0.2)) {
+                                            selectedTrigger = trig
+                                        }
                                     } label: {
                                         Label(trig.displayName, systemImage: trig.symbol)
                                             .font(.caption.weight(.semibold))
-                                            .foregroundStyle(active ? GlassTheme.background : .white)
+                                            .foregroundStyle(.white)
                                             .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
+                                            .padding(.vertical, 9)
                                             .background(
-                                                Capsule().fill(active ? Color.white : Color.white.opacity(0.1))
+                                                Capsule()
+                                                    .fill(active ? AnyShapeStyle(GlassTheme.ctaGradient) : AnyShapeStyle(GlassTheme.innerSurface))
+                                                    .overlay(
+                                                        Capsule().strokeBorder(
+                                                            active ? Color.white.opacity(0.25) : GlassTheme.innerBorder,
+                                                            lineWidth: 1
+                                                        )
+                                                    )
                                             )
                                     }
                                     .buttonStyle(.plain)
@@ -113,32 +156,48 @@ struct CreateShortcutView: View {
                         }
 
                         if selectedTrigger == .voicePhrase {
-                            TextField("Siri phrase (e.g. call back)", text: $triggerPhrase)
-                                .foregroundStyle(.white)
-                                .font(.subheadline)
-                                .padding(12)
-                                .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.07)))
+                            TextField(
+                                "",
+                                text: $triggerPhrase,
+                                prompt: Text("Siri phrase (e.g. call back)").foregroundStyle(GlassTheme.textMuted)
+                            )
+                            .foregroundStyle(.white)
+                            .tint(GlassTheme.lavenderGlow)
+                            .font(.subheadline)
+                            .padding(13)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(GlassTheme.inputWell)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                            .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
+                                    )
+                            )
                         }
                     }
 
                     Button {
                         Task { await generatePreview() }
                     } label: {
-                        HStack {
+                        HStack(spacing: 8) {
                             if isPlanning {
-                                ProgressView().tint(GlassTheme.background)
+                                ProgressView().tint(.white)
                             } else {
                                 Image(systemName: "wand.and.stars")
                             }
                             Text("Preview Action Plan")
                                 .font(.subheadline.weight(.semibold))
                         }
-                        .foregroundStyle(GlassTheme.background)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
-                        .background(Capsule().fill(GlassTheme.accentGradient))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(
+                            Capsule()
+                                .fill(GlassTheme.ctaGradient)
+                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                        )
+                        .opacity(canPreview ? 1.0 : 0.45)
                     }
-                    .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isPlanning)
+                    .disabled(!canPreview)
                     .buttonStyle(.plain)
                 }
                 .padding(16)
@@ -158,8 +217,9 @@ struct CreateShortcutView: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 115)
+            .padding(.bottom, 120)
         }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private func generatePreview() async {
