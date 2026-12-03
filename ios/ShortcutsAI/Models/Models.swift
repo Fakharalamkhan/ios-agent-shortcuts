@@ -255,11 +255,51 @@ struct RecentAction: Identifiable, Equatable {
     let timestamp: Date = Date()
 }
 
+struct SuggestedShortcut: Codable, Equatable {
+    var name: String
+    var prompt: String
+    var reason: String
+    var triggerType: TriggerType = .manual
+
+    enum CodingKeys: String, CodingKey {
+        case name, prompt, reason
+        case triggerType = "trigger_type"
+    }
+
+    init(name: String, prompt: String, reason: String, triggerType: TriggerType = .manual) {
+        self.name = name
+        self.prompt = prompt
+        self.reason = reason
+        self.triggerType = triggerType
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try c.decode(String.self, forKey: .name)
+        self.prompt = try c.decode(String.self, forKey: .prompt)
+        self.reason = try c.decodeIfPresent(String.self, forKey: .reason) ?? ""
+        self.triggerType = (try? c.decode(TriggerType.self, forKey: .triggerType)) ?? .manual
+    }
+}
+
+struct ChatAgentReply: Codable {
+    var reply: String
+    var plan: ActionPlan?
+    var suggestedShortcut: SuggestedShortcut?
+
+    enum CodingKeys: String, CodingKey {
+        case reply, plan
+        case suggestedShortcut = "suggested_shortcut"
+    }
+}
+
 struct ChatMessage: Identifiable, Equatable {
     let id: UUID = UUID()
     let isUser: Bool
     let text: String
     var plan: ActionPlan?
+    var suggestedShortcut: SuggestedShortcut?
+    var suggestionSaved: Bool = false
     var executedStatus: String?
     let timestamp: Date = Date()
 }
@@ -301,11 +341,11 @@ enum StarterShortcutsFactory {
         case .worker:
             return [
                 makeShortcut(
-                    name: "Call Back in 30m",
-                    prompt: "Message Sami: give me 30 min, I'll call back and remind me in 30 minutes",
-                    trigger: TriggerSpec(type: .voicePhrase, value: "call back"),
-                    step: ActionStep(action: .draftMessage, parameters: ["recipient": "Sami", "body": "Give me 30 min, I'll call you back."], iosFramework: "MessageUI", requiresConfirmation: true),
-                    symbol: "phone.arrow.up.right.fill"
+                    name: "Running Late Reply",
+                    prompt: "Draft a message saying I'll be there in 15 minutes",
+                    trigger: TriggerSpec(type: .voicePhrase, value: "running late"),
+                    step: ActionStep(action: .draftMessage, parameters: ["recipient": "Contact", "body": "Running 15 minutes behind — I'll be there shortly."], iosFramework: "MessageUI", requiresConfirmation: true),
+                    symbol: "message.fill"
                 ),
                 makeShortcut(
                     name: "Meeting Reminder",

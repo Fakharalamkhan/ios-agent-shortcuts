@@ -140,7 +140,7 @@ struct VoiceView: View {
                         .foregroundStyle(GlassTheme.warning)
                         .multilineTextAlignment(.center)
                 } else {
-                    Text("Try: “Message Sami I'll call back in 30 min and remind me”")
+                    Text("Tap the mic and tell me what you need.")
                         .font(.caption)
                         .foregroundStyle(GlassTheme.textSecondary)
                         .multilineTextAlignment(.center)

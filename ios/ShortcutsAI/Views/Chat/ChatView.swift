@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Chat Screen (💬 tab) — Type commands in quiet places, confirm inline Action Cards, or save them as shortcuts.
+/// Chat Screen (💬 tab) — Friendly conversational AI assistant with inline Action Cards and smart shortcut suggestions.
 struct ChatView: View {
     @EnvironmentObject private var store: AppStore
     @State private var inputText: String = ""
@@ -11,6 +11,10 @@ struct ChatView: View {
         !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSending
     }
 
+    private var greetingName: String {
+        store.firstName.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             // Header
@@ -19,71 +23,109 @@ struct ChatView: View {
                     Text("Agent Chat")
                         .font(.title2.bold())
                         .foregroundStyle(.white)
-                    Text(store.engineMode.shortLabel)
+                    Text(store.engineMode == .cloudGemini && !store.geminiAPIKey.isEmpty ? "Gemini 2.5 Flash" : store.engineMode.shortLabel)
                         .font(.caption.weight(.medium))
                         .foregroundStyle(GlassTheme.lavenderGlow)
                 }
                 Spacer()
-                Button {
-                    store.chatMessages = [
-                        ChatMessage(isUser: false, text: "Chat cleared. What would you like to do next?")
-                    ]
-                } label: {
-                    Text("Clear")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(GlassTheme.textSecondary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(
-                            Capsule()
-                                .fill(GlassTheme.cardTint)
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-                        )
+                if !store.chatMessages.isEmpty {
+                    Button {
+                        withAnimation {
+                            store.chatMessages = []
+                        }
+                    } label: {
+                        Text("New Chat")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(GlassTheme.textSecondary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(
+                                Capsule()
+                                    .fill(GlassTheme.cardTint)
+                                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                            )
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
             .padding(.bottom, 10)
 
-            // Messages list
-            ScrollViewReader { proxy in
-                ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 14) {
-                        ForEach(store.chatMessages) { msg in
-                            messageRow(msg)
-                                .id(msg.id)
+            // Messages or clean minimal empty state
+            if store.chatMessages.isEmpty {
+                Spacer()
+                VStack(spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .fill(GlassTheme.violetGlow.opacity(0.24))
+                            .frame(width: 64, height: 64)
+                            .overlay(Circle().strokeBorder(GlassTheme.lavenderGlow.opacity(0.35), lineWidth: 1))
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 26, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    Text(greetingName.isEmpty ? "How can I help today?" : "Hi \(greetingName), how can I help?")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.white)
+                    Text("Ask me anything, run a quick iPhone task, or tell me a routine you'd like to automate.")
+                        .font(.subheadline)
+                        .foregroundStyle(GlassTheme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
+                }
+                Spacer()
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        LazyVStack(spacing: 14) {
+                            ForEach(store.chatMessages) { msg in
+                                messageRow(msg)
+                                    .id(msg.id)
+                            }
+                            if isSending {
+                                HStack {
+                                    HStack(spacing: 8) {
+                                        ProgressView()
+                                            .tint(.white)
+                                            .scaleEffect(0.8)
+                                        Text("Thinking...")
+                                            .font(.caption)
+                                            .foregroundStyle(GlassTheme.textSecondary)
+                                    }
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 10)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                            .fill(GlassTheme.cardTint)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                                    .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
+                                            )
+                                    )
+                                    Spacer()
+                                }
+                                .id("typing")
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                    }
+                    .onChange(of: store.chatMessages.count) { _, _ in
+                        if let last = store.chatMessages.last {
+                            withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
                         }
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 10)
                 }
-                .onChange(of: store.chatMessages.count) { _, _ in
-                    if let last = store.chatMessages.last {
-                        withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
-                    }
-                }
-            }
-            .scrollDismissesKeyboard(.interactively)
-
-            if store.chatMessages.count <= 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        quickPromptChip("Message Sami: give me 30 min & remind me")
-                        quickPromptChip("Remind me in 15 min to take a break")
-                        quickPromptChip("Note: Buy coffee & milk")
-                    }
-                    .padding(.horizontal, 18)
-                }
-                .padding(.bottom, 10)
+                .scrollDismissesKeyboard(.interactively)
             }
 
-            // Input bar (automatically clears dock when keyboard is dismissed, hugs keyboard when focused)
+            // Input bar
             HStack(spacing: 10) {
                 TextField(
                     "",
                     text: $inputText,
-                    prompt: Text("Ask me to message, remind, or note...").foregroundStyle(GlassTheme.textMuted)
+                    prompt: Text("Message Shortcuts AI...").foregroundStyle(GlassTheme.textMuted)
                 )
                 .foregroundStyle(.white)
                 .tint(GlassTheme.lavenderGlow)
@@ -124,7 +166,7 @@ struct ChatView: View {
                 Text(msg.text)
                     .font(.subheadline)
                     .foregroundStyle(.white)
-                    .lineSpacing(2)
+                    .lineSpacing(3)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 11)
                     .background(
@@ -145,7 +187,7 @@ struct ChatView: View {
                 if !msg.isUser { Spacer(minLength: 44) }
             }
 
-            if let plan = msg.plan {
+            if let plan = msg.plan, !plan.steps.isEmpty {
                 ActionCardView(
                     plan: plan,
                     onRun: {
@@ -158,8 +200,8 @@ struct ChatView: View {
                     },
                     onSave: {
                         let shortcut = SavedShortcut(
-                            name: String(msg.text.prefix(24)),
-                            prompt: msg.text,
+                            name: msg.suggestedShortcut?.name ?? String(plan.intentSummary.prefix(24)),
+                            prompt: msg.suggestedShortcut?.prompt ?? msg.text,
                             trigger: plan.trigger,
                             plan: plan,
                             symbol: plan.steps.first?.action.symbol ?? "wand.and.stars"
@@ -169,44 +211,110 @@ struct ChatView: View {
                     statusText: msg.executedStatus
                 )
             }
+
+            if let suggestion = msg.suggestedShortcut {
+                suggestedShortcutCard(suggestion, messageId: msg.id, saved: msg.suggestionSaved, fallbackPlan: msg.plan)
+            }
         }
     }
 
-    private func quickPromptChip(_ text: String) -> some View {
-        Button {
-            inputText = text
-            send()
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                    .font(.caption2)
-                    .foregroundStyle(GlassTheme.lavenderGlow)
-                Text(text)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.92))
+    private func suggestedShortcutCard(
+        _ suggestion: SuggestedShortcut,
+        messageId: UUID,
+        saved: Bool,
+        fallbackPlan: ActionPlan?
+    ) -> some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(GlassTheme.warmChampagne.opacity(0.18))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(GlassTheme.warmChampagne.opacity(0.35), lineWidth: 1)
+                    )
+                    .frame(width: 38, height: 38)
+                Image(systemName: "bolt.badge.plus")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(GlassTheme.warmChampagne)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                Capsule()
-                    .fill(GlassTheme.cardTint)
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-            )
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Suggested for next time")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(GlassTheme.warmChampagne)
+                Text(suggestion.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                if !suggestion.reason.isEmpty {
+                    Text(suggestion.reason)
+                        .font(.caption)
+                        .foregroundStyle(GlassTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Spacer(minLength: 6)
+
+            Button {
+                guard !saved else { return }
+                Task {
+                    let resolvedPlan: ActionPlan
+                    if let fallbackPlan, !fallbackPlan.steps.isEmpty {
+                        resolvedPlan = fallbackPlan
+                    } else {
+                        resolvedPlan = await PlannerService.shared.plan(
+                            prompt: suggestion.prompt,
+                            mode: store.engineMode,
+                            backendURL: store.backendURL,
+                            geminiAPIKey: store.geminiAPIKey
+                        )
+                    }
+                    let shortcut = SavedShortcut(
+                        name: suggestion.name,
+                        prompt: suggestion.prompt,
+                        trigger: TriggerSpec(type: suggestion.triggerType, value: suggestion.name),
+                        plan: resolvedPlan,
+                        symbol: resolvedPlan.steps.first?.action.symbol ?? "wand.and.stars"
+                    )
+                    store.addShortcut(shortcut)
+                    if let idx = store.chatMessages.firstIndex(where: { $0.id == messageId }) {
+                        store.chatMessages[idx].suggestionSaved = true
+                    }
+                }
+            } label: {
+                Text(saved ? "Saved" : "Add")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(
+                        Capsule()
+                            .fill(saved ? AnyShapeStyle(GlassTheme.success.opacity(0.25)) : AnyShapeStyle(GlassTheme.ctaGradient))
+                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                    )
+            }
+            .disabled(saved)
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
+        .padding(14)
+        .glassCard(cornerRadius: 20)
     }
 
     private func send() {
         let prompt = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { return }
+        let priorHistory = store.chatMessages
         inputText = ""
         isInputFocused = false
         store.chatMessages.append(ChatMessage(isUser: true, text: prompt))
         isSending = true
 
         Task {
-            let plan = await PlannerService.shared.plan(
-                prompt: prompt,
+            let result = await PlannerService.shared.chat(
+                history: priorHistory,
+                userMessage: prompt,
+                userName: store.firstName,
+                role: store.role,
                 mode: store.engineMode,
                 backendURL: store.backendURL,
                 geminiAPIKey: store.geminiAPIKey
@@ -214,8 +322,9 @@ struct ChatView: View {
             store.chatMessages.append(
                 ChatMessage(
                     isUser: false,
-                    text: plan.intentSummary,
-                    plan: plan
+                    text: result.reply,
+                    plan: result.plan,
+                    suggestedShortcut: result.suggestedShortcut
                 )
             )
             isSending = false

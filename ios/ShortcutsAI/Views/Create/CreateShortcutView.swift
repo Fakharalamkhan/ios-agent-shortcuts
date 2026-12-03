@@ -15,12 +15,6 @@ struct CreateShortcutView: View {
         !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isPlanning
     }
 
-    private let templates: [(title: String, prompt: String, trigger: TriggerType)] = [
-        ("Call Back Sami", "Message Sami: give me 30 min, I'll call back and remind me in 30 minutes", .voicePhrase),
-        ("Quick Lecture Note", "Write this in my notes: Key lecture takeaway", .backTap),
-        ("Quick Camera Snap", "Open quick camera capture", .actionButton)
-    ]
-
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 20) {
@@ -35,36 +29,6 @@ struct CreateShortcutView: View {
                 }
                 .padding(.top, 12)
 
-                // Quick Templates
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(templates, id: \.title) { tpl in
-                            Button {
-                                name = tpl.title
-                                prompt = tpl.prompt
-                                selectedTrigger = tpl.trigger
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "sparkles")
-                                        .font(.caption2)
-                                        .foregroundStyle(GlassTheme.lavenderGlow)
-                                    Text(tpl.title)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.white)
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(
-                                    Capsule()
-                                        .fill(GlassTheme.cardTint)
-                                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
                 // Name + Instruction Card
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -74,7 +38,7 @@ struct CreateShortcutView: View {
                         TextField(
                             "",
                             text: $name,
-                            prompt: Text("e.g. Call Back Sami").foregroundStyle(GlassTheme.textMuted)
+                            prompt: Text("e.g. Morning Focus").foregroundStyle(GlassTheme.textMuted)
                         )
                         .foregroundStyle(.white)
                         .tint(GlassTheme.lavenderGlow)
@@ -95,7 +59,7 @@ struct CreateShortcutView: View {
                             .foregroundStyle(GlassTheme.textMuted)
                         ZStack(alignment: .topLeading) {
                             if prompt.isEmpty {
-                                Text("e.g. Message Sami I'll call back in 30 min and remind me")
+                                Text("Describe the actions you want this shortcut to run...")
                                     .font(.subheadline)
                                     .foregroundStyle(GlassTheme.textMuted)
                                     .padding(.horizontal, 15)

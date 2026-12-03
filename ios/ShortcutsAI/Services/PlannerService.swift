@@ -80,6 +80,163 @@ final class PlannerService: Sendable {
         return planOnDevice(prompt: trimmed)
     }
 
+    // MARK: - Friendly Conversational Chat (Multi-turn Gemini 2.5 Flash + Proactive Shortcut Suggestions)
+
+    func chat(
+        history: [ChatMessage],
+        userMessage: String,
+        userName: String,
+        role: UserRole,
+        mode: EngineMode,
+        backendURL: String,
+        geminiAPIKey: String
+    ) async -> ChatAgentReply {
+        let trimmed = userMessage.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanKey = geminiAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if mode == .cloudGemini && !cleanKey.isEmpty {
+            if let reply = await fetchConversationalGemini(
+                history: history,
+                userMessage: trimmed,
+                userName: userName,
+                role: role,
+                apiKey: cleanKey
+            ) {
+                return reply
+            }
+        }
+
+        // Friendly offline / fallback conversational handling
+        let lower = trimmed.lowercased()
+        let isGreeting = ["hi", "hello", "hey", "how are you", "good morning", "good evening", "thanks", "thank you"]
+            .contains { lower == $0 || lower.hasPrefix("\($0) ") || lower.hasPrefix("\($0)!") }
+
+        if isGreeting && trimmed.split(separator: " ").count <= 6 {
+            let name = userName.isEmpty ? "" : " \(userName)"
+            return ChatAgentReply(
+                reply: "Hey\(name)! I'm doing great and ready to help. Tell me anything you'd like to get done, or ask me to automate a routine for you.",
+                plan: nil,
+                suggestedShortcut: nil
+            )
+        }
+
+        let plan = await plan(prompt: trimmed, mode: mode, backendURL: backendURL, geminiAPIKey: geminiAPIKey)
+        let suggestion: SuggestedShortcut? = plan.steps.isEmpty ? nil : SuggestedShortcut(
+            name: String(trimmed.prefix(26)),
+            prompt: trimmed,
+            reason: "Run this workflow in 1 tap next time.",
+            triggerType: plan.trigger.type
+        )
+        return ChatAgentReply(
+            reply: "Got it — I've prepared \(plan.steps.count) \(plan.steps.count == 1 ? "step" : "steps") for you below.",
+            plan: plan,
+            suggestedShortcut: suggestion
+        )
+    }
+
+    private func fetchConversationalGemini(
+        history: [ChatMessage],
+        userMessage: String,
+        userName: String,
+        role: UserRole,
+        apiKey: String
+    ) async -> ChatAgentReply? {
+        guard let url = URL(
+            string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=\(apiKey)"
+        ) else { return nil }
+
+        let nameNote = userName.isEmpty ? "the user" : userName
+        let systemPrompt = """
+        You are Shortcuts AI — a warm, friendly, intelligent personal iOS assistant talking to \(nameNote) (role: \(role.rawValue)).
+        Be natural, concise, helpful, and conversational — never robotic.
+
+        Return ONLY a strict JSON object with this schema:
+        {
+          "reply": "Your friendly, natural response to the user (1-3 sentences).",
+          "plan": null OR {
+            "intent_summary": "short summary",
+            "trigger": {"type": "voice_phrase|button_double_press|action_button|back_tap|manual", "value": "string"},
+            "steps": [
+              {
+                "action": "create_reminder|create_note|draft_message|open_camera_capture|set_volume|set_wifi|set_bluetooth|set_brightness|set_low_power_mode|set_do_not_disturb|custom_shortcut",
+                "parameters": {"key": "value"},
+                "ios_framework": "string",
+                "requires_confirmation": true or false
+              }
+            ],
+            "requires_confirmation": true or false,
+            "privacy_notes": []
+          },
+          "suggested_shortcut": null OR {
+            "name": "Short clean title (2-4 words)",
+            "prompt": "Clean natural-language command to recreate this shortcut",
+            "reason": "One short friendly sentence explaining why this shortcut helps next time",
+            "trigger_type": "voice_phrase|action_button|back_tap|manual"
+          }
+        }
+
+        Rules:
+        - If the user is just chatting, greeting, or asking a general question: set "plan": null. You may still optionally suggest a helpful shortcut if it fits the conversation naturally, otherwise set "suggested_shortcut": null.
+        - If the user asks to DO something (message, remind, note, camera, volume/wifi/bluetooth/brightness/low power/do not disturb, or create a shortcut): populate "plan" with exact structured steps AND propose a smart, reusable "suggested_shortcut" for next time!
+        - For system actions (set_volume/set_wifi/set_bluetooth/set_brightness/set_low_power_mode/set_do_not_disturb), split each into its own step and add a brief privacy_note explaining that tapping 'Open Apple Shortcuts' saves it for Siri & Back Tap.
+        - Return ONLY valid JSON, no markdown fences.
+        """
+
+        var contents: [[String: Any]] = history.suffix(8).map { msg in
+            [
+                "role": msg.isUser ? "user" : "model",
+                "parts": [["text": msg.text]]
+            ]
+        }
+        contents.append([
+            "role": "user",
+            "parts": [["text": userMessage]]
+        ])
+
+        let payload: [String: Any] = [
+            "system_instruction": ["parts": [["text": systemPrompt]]],
+            "contents": contents,
+            "generationConfig": [
+                "temperature": 0.6,
+                "responseMimeType": "application/json"
+            ]
+        ]
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 18
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        guard let body = try? JSONSerialization.data(withJSONObject: payload) else { return nil }
+        request.httpBody = body
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+                  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let candidates = root["candidates"] as? [[String: Any]],
+                  let content = candidates.first?["content"] as? [String: Any],
+                  let parts = content["parts"] as? [[String: Any]],
+                  let rawText = parts.first?["text"] as? String else {
+                return nil
+            }
+
+            let cleaned = rawText
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: "```json", with: "")
+                .replacingOccurrences(of: "```", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+
+            guard let jsonData = cleaned.data(using: .utf8) else { return nil }
+            var decoded = try JSONDecoder().decode(ChatAgentReply.self, from: jsonData)
+            if decoded.plan != nil {
+                decoded.plan?.engineLabel = "Gemini 2.5 Flash"
+            }
+            return decoded
+        } catch {
+            return nil
+        }
+    }
+
     // MARK: - Direct Gemini 2.5 Flash (AI Studio)
 
     private func fetchDirectGeminiPlan(prompt: String, apiKey: String) async -> ActionPlan? {

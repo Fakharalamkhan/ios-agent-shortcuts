@@ -41,12 +41,7 @@ final class AppStore: ObservableObject {
     @Published var selectedTab: MainTab = .home
     @Published var recentActions: [RecentAction] = []
     @Published var savedNotes: [String] = []
-    @Published var chatMessages: [ChatMessage] = [
-        ChatMessage(
-            isUser: false,
-            text: "Hey! Tell me what you want to do — like \"Message Sami: give me 30 min and remind me to call back\" — or ask me to build a shortcut."
-        )
-    ]
+    @Published var chatMessages: [ChatMessage] = []
 
     // Active native presentation triggers
     @Published var pendingMessageDraft: MessageDraftPayload?
