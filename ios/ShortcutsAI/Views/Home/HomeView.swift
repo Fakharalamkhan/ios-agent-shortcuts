@@ -237,7 +237,9 @@ struct HomeView: View {
                 Spacer(minLength: 4)
 
                 Label(
-                    shortcut.trigger.value.isEmpty ? shortcut.trigger.type.displayName : shortcut.trigger.value,
+                    shortcut.trigger.type == .voicePhrase && !shortcut.trigger.value.isEmpty
+                        ? "“\(shortcut.trigger.value)”"
+                        : shortcut.trigger.type.displayName,
                     systemImage: shortcut.trigger.type.symbol
                 )
                 .font(.caption2.weight(.medium))
@@ -245,7 +247,7 @@ struct HomeView: View {
                 .lineLimit(1)
             }
             .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
             .glassCard(cornerRadius: 22)
         }
         .buttonStyle(.plain)

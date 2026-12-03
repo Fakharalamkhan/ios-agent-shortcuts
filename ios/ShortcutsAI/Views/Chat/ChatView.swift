@@ -55,6 +55,19 @@ struct ChatView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
+
+            if store.chatMessages.count <= 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        quickPromptChip("Message Sami: give me 30 min & remind me")
+                        quickPromptChip("Remind me in 15 min to take a break")
+                        quickPromptChip("Note: Buy coffee & milk")
+                    }
+                    .padding(.horizontal, 18)
+                }
+                .padding(.bottom, 10)
+            }
 
             // Input bar above the floating dock
             HStack(spacing: 10) {
@@ -127,6 +140,25 @@ struct ChatView: View {
                 )
             }
         }
+    }
+
+    private func quickPromptChip(_ text: String) -> some View {
+        Button {
+            inputText = text
+            send()
+        } label: {
+            Text(text)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.white.opacity(0.9))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(
+                    Capsule()
+                        .fill(Color.white.opacity(0.1))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     private func send() {

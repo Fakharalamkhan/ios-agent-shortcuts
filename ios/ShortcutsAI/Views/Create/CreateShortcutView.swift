@@ -67,12 +67,23 @@ struct CreateShortcutView: View {
                         Text("WHAT SHOULD IT DO?")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(GlassTheme.textMuted)
-                        TextEditor(text: $prompt)
-                            .scrollContentBackground(.hidden)
-                            .foregroundStyle(.white)
-                            .frame(minHeight: 88)
-                            .padding(10)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.07)))
+                        ZStack(alignment: .topLeading) {
+                            if prompt.isEmpty {
+                                Text("e.g. Message Sami I'll call back in 30 min and remind me")
+                                    .font(.subheadline)
+                                    .foregroundStyle(GlassTheme.textMuted)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 16)
+                                    .allowsHitTesting(false)
+                            }
+                            TextEditor(text: $prompt)
+                                .scrollContentBackground(.hidden)
+                                .foregroundStyle(.white)
+                                .font(.subheadline)
+                                .frame(minHeight: 88)
+                                .padding(10)
+                        }
+                        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.07)))
                     }
 
                     VStack(alignment: .leading, spacing: 8) {

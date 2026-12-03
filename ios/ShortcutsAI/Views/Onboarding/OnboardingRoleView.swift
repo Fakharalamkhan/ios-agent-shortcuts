@@ -23,36 +23,37 @@ struct OnboardingRoleView: View {
                 Spacer(minLength: 14)
 
                 // Staggered 2x2 role cards matching the reference image
-                HStack(alignment: .top, spacing: 14) {
-                    VStack(spacing: 14) {
-                        roleCard(.student, height: 158)
-                        roleCard(.freelancer, height: 158)
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(spacing: 12) {
+                        roleCard(.student, height: 152)
+                        roleCard(.freelancer, height: 152)
                     }
-                    VStack(spacing: 14) {
-                        Spacer().frame(height: 26)
-                        roleCard(.worker, height: 158)
-                        roleCard(.other, height: 158)
+                    VStack(spacing: 12) {
+                        Spacer().frame(height: 22)
+                        roleCard(.worker, height: 152)
+                        roleCard(.other, height: 152)
                     }
                 }
 
-                Spacer(minLength: 24)
+                Spacer(minLength: 18)
 
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text("Choose Your")
-                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                     Text("Smart Role")
-                        .font(.system(size: 36, weight: .medium, design: .serif))
+                        .font(.system(size: 34, weight: .medium, design: .serif))
                         .italic()
                         .foregroundStyle(.white)
 
                     Text("Pick your style so Shortcuts AI prepares starter automations tailored to your daily flow.")
                         .font(.subheadline)
                         .foregroundStyle(GlassTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 4)
                 }
 
-                Spacer(minLength: 20)
+                Spacer(minLength: 16)
 
                 HStack {
                     // Page indicator (01 / 02)
@@ -71,14 +72,14 @@ struct OnboardingRoleView: View {
 
                     Spacer()
 
-                    GlowingCircleButton(systemImage: "chevron.right", size: 60) {
+                    GlowingCircleButton(systemImage: "chevron.right", size: 58) {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                         onNext()
                     }
                 }
                 .padding(.bottom, 12)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
         }
     }
 
@@ -90,7 +91,7 @@ struct OnboardingRoleView: View {
                 selectedRole = role
             }
         } label: {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(role.rawValue)
                         .font(.subheadline.weight(.semibold))
@@ -103,27 +104,31 @@ struct OnboardingRoleView: View {
                     }
                 }
 
-                Spacer()
+                Spacer(minLength: 2)
 
                 ZStack {
                     Circle()
-                        .fill(Color(hex: role.accentHex).opacity(0.28))
-                        .frame(width: 68, height: 68)
+                        .fill(Color(hex: role.accentHex).opacity(0.32))
+                        .frame(width: 52, height: 52)
                         .blur(radius: 6)
                     Image(systemName: role.symbol)
-                        .font(.system(size: 32, weight: .semibold))
+                        .font(.system(size: 26, weight: .semibold))
                         .foregroundStyle(.white)
                 }
                 .frame(maxWidth: .infinity)
+
+                Spacer(minLength: 2)
 
                 Text(role.tagline)
                     .font(.caption2)
                     .foregroundStyle(GlassTheme.textSecondary)
                     .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
-            .glassCard(cornerRadius: 24, isSelected: active)
+            .glassCard(cornerRadius: 22, isSelected: active)
         }
         .buttonStyle(.plain)
     }

@@ -33,70 +33,74 @@ enum GlassTheme {
 }
 
 /// Ambient multi-orb backdrop matching the purple + warm champagne glass aesthetic.
+/// Uses `.background` + `.clipped()` so large blur orbs NEVER expand the parent ZStack width beyond the screen.
 struct AmbientGlassBackground: View {
     var warmCenter: Bool = false
 
     var body: some View {
-        ZStack {
-            GlassTheme.background.ignoresSafeArea()
+        GlassTheme.background
+            .overlay {
+                ZStack {
+                    // Top-left violet glow
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [GlassTheme.violetGlow.opacity(0.55), .clear],
+                                center: .center,
+                                startRadius: 10,
+                                endRadius: 240
+                            )
+                        )
+                        .frame(width: 420, height: 420)
+                        .offset(x: -110, y: -250)
+                        .blur(radius: 30)
 
-            // Top-left violet glow
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [GlassTheme.violetGlow.opacity(0.55), .clear],
-                        center: .center,
-                        startRadius: 10,
-                        endRadius: 280
-                    )
-                )
-                .frame(width: 460, height: 460)
-                .offset(x: -110, y: -260)
-                .blur(radius: 30)
+                    // Top-right lavender mist
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [GlassTheme.lavenderGlow.opacity(0.42), .clear],
+                                center: .center,
+                                startRadius: 10,
+                                endRadius: 220
+                            )
+                        )
+                        .frame(width: 360, height: 360)
+                        .offset(x: 120, y: -210)
+                        .blur(radius: 35)
 
-            // Top-right lavender mist
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [GlassTheme.lavenderGlow.opacity(0.42), .clear],
-                        center: .center,
-                        startRadius: 10,
-                        endRadius: 240
-                    )
-                )
-                .frame(width: 380, height: 380)
-                .offset(x: 130, y: -220)
-                .blur(radius: 35)
+                    // Warm champagne center/bottom aura
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [GlassTheme.warmChampagne.opacity(warmCenter ? 0.42 : 0.28), .clear],
+                                center: .center,
+                                startRadius: 10,
+                                endRadius: 240
+                            )
+                        )
+                        .frame(width: 400, height: 400)
+                        .offset(x: warmCenter ? 0 : -40, y: warmCenter ? 20 : 270)
+                        .blur(radius: 40)
 
-            // Warm champagne center/bottom aura
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [GlassTheme.warmChampagne.opacity(warmCenter ? 0.42 : 0.28), .clear],
-                        center: .center,
-                        startRadius: 10,
-                        endRadius: 260
-                    )
-                )
-                .frame(width: 440, height: 440)
-                .offset(x: warmCenter ? 0 : -40, y: warmCenter ? 20 : 280)
-                .blur(radius: 40)
-
-            // Bottom-right indigo depth
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [GlassTheme.violetGlow.opacity(0.35), .clear],
-                        center: .center,
-                        startRadius: 10,
-                        endRadius: 240
-                    )
-                )
-                .frame(width: 360, height: 360)
-                .offset(x: 120, y: 310)
-                .blur(radius: 30)
-        }
-        .ignoresSafeArea()
+                    // Bottom-right indigo depth
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [GlassTheme.violetGlow.opacity(0.35), .clear],
+                                center: .center,
+                                startRadius: 10,
+                                endRadius: 220
+                            )
+                        )
+                        .frame(width: 340, height: 340)
+                        .offset(x: 110, y: 300)
+                        .blur(radius: 30)
+                }
+                .allowsHitTesting(false)
+            }
+            .clipped()
+            .ignoresSafeArea()
     }
 }
 

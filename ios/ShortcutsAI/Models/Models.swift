@@ -262,6 +262,13 @@ enum StarterShortcutsFactory {
                     trigger: TriggerSpec(type: .voicePhrase, value: "running late"),
                     step: ActionStep(action: .draftMessage, parameters: ["recipient": "Study Group", "body": "Running 10 min late, start without me!"], iosFramework: "MessageUI", requiresConfirmation: true),
                     symbol: "message.fill"
+                ),
+                makeShortcut(
+                    name: "Quick Board Snap",
+                    prompt: "Open quick camera capture",
+                    trigger: TriggerSpec(type: .manual, value: ""),
+                    step: ActionStep(action: .openCameraCapture, parameters: ["mode": "quick_capture", "explicit_ui": "true"], iosFramework: "AVFoundation", requiresConfirmation: true),
+                    symbol: "camera.fill"
                 )
             ]
         case .worker:
