@@ -31,12 +31,12 @@ struct MessageComposerView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 
-    final class Coordinator: NSObject, MFMessageComposeViewControllerDelegate {
+    final class Coordinator: NSObject, MFMessageComposeViewControllerDelegate, @unchecked Sendable {
         let dismiss: DismissAction
         init(dismiss: DismissAction) { self.dismiss = dismiss }
 
         func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) {
-            Task { @MainActor in self.dismiss() }
+            MainActor.assumeIsolated { self.dismiss() }
         }
     }
 }
@@ -76,18 +76,18 @@ struct QuickCameraView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate, @unchecked Sendable {
         let dismiss: DismissAction
         init(dismiss: DismissAction) { self.dismiss = dismiss }
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-            Task { @MainActor in self.dismiss() }
+            MainActor.assumeIsolated { self.dismiss() }
         }
         func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
             if let image = info[.originalImage] as? UIImage {
                 UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)
             }
-            Task { @MainActor in self.dismiss() }
+            MainActor.assumeIsolated { self.dismiss() }
         }
     }
 }

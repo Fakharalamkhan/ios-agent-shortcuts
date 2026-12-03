@@ -7,7 +7,6 @@ import UIKit
 @MainActor
 final class NativeExecutor {
     static let shared = NativeExecutor()
-    private let eventStore = EKEventStore()
     private init() {}
 
     func execute(plan: ActionPlan, store: AppStore) async -> String {
@@ -75,6 +74,7 @@ final class NativeExecutor {
 
     private func createReminder(title: String, dueInMinutes: Int?) async -> String {
         do {
+            let eventStore = EKEventStore()
             let granted = try await eventStore.requestFullAccessToReminders()
             guard granted else {
                 return "Enable Reminders access in iOS Settings"
