@@ -6,7 +6,7 @@ import NaturalLanguage
 ///    (zero latency, $0 cost, 100% offline/private; ready to bridge Apple Intelligence FoundationModels).
 /// 2. Cloud AI (Gemini / Claude): sends only the text prompt to your FastAPI + LangGraph backend
 ///    for complex multi-step workflows, automatically falling back to On-Device if offline.
-final class PlannerService {
+final class PlannerService: Sendable {
     static let shared = PlannerService()
     private init() {}
 

@@ -36,7 +36,7 @@ struct MessageComposerView: UIViewControllerRepresentable {
         init(dismiss: DismissAction) { self.dismiss = dismiss }
 
         func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) {
-            dismiss()
+            Task { @MainActor in self.dismiss() }
         }
     }
 }
@@ -80,12 +80,14 @@ struct QuickCameraView: UIViewControllerRepresentable {
         let dismiss: DismissAction
         init(dismiss: DismissAction) { self.dismiss = dismiss }
 
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { dismiss() }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            Task { @MainActor in self.dismiss() }
+        }
         func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
             if let image = info[.originalImage] as? UIImage {
                 UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)
             }
-            dismiss()
+            Task { @MainActor in self.dismiss() }
         }
     }
 }

@@ -4,9 +4,9 @@ import Foundation
 
 /// App Intent exposed to Siri, Action Button, Back Tap, Spotlight, and Apple Shortcuts.
 struct RunAgentCommandIntent: AppIntent {
-    static var title: LocalizedStringResource = "Run Shortcuts AI Command"
-    static var description = IntentDescription("Plan and run a natural-language shortcut via Shortcuts AI.")
-    static var openAppWhenRun: Bool = false
+    static let title: LocalizedStringResource = "Run Shortcuts AI Command"
+    static let description = IntentDescription("Plan and run a natural-language shortcut via Shortcuts AI.")
+    static let openAppWhenRun: Bool = false
 
     @Parameter(title: "Command")
     var command: String
@@ -38,9 +38,9 @@ struct RunAgentCommandIntent: AppIntent {
 
 /// Opens Shortcuts AI directly into Voice Mode (ideal for Action Button or Back Tap).
 struct OpenVoiceAgentIntent: AppIntent {
-    static var title: LocalizedStringResource = "Ask Shortcuts AI by Voice"
-    static var description = IntentDescription("Opens Shortcuts AI straight into Voice listening mode.")
-    static var openAppWhenRun: Bool = true
+    static let title: LocalizedStringResource = "Ask Shortcuts AI by Voice"
+    static let description = IntentDescription("Opens Shortcuts AI straight into Voice listening mode.")
+    static let openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult {
         UserDefaults.standard.set(true, forKey: "shortcutsai.launchVoice")
