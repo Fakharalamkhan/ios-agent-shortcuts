@@ -2,15 +2,47 @@ import Foundation
 import NaturalLanguage
 
 /// Hybrid Planner:
-/// 1. On-Device AI: uses Apple's NaturalLanguage (NLTagger) + NSDataDetector + structured intent engine
-///    (zero latency, $0 cost, 100% offline/private; ready to bridge Apple Intelligence FoundationModels).
-/// 2. Cloud AI (Gemini / Claude): sends only the text prompt to your FastAPI + LangGraph backend
-///    for complex multi-step workflows, automatically falling back to On-Device if offline.
+/// 1. Direct Gemini 2.5 Flash (when user adds their Gemini API key in Settings — no backend required).
+/// 2. Optional FastAPI + LangGraph Backend (when Backend HTTPS URL is configured for Gemini or Claude).
+/// 3. Instant On-Device AI / NaturalLanguage engine (always-available offline fallback).
 final class PlannerService: Sendable {
     static let shared = PlannerService()
     private init() {}
 
-    func plan(prompt: String, mode: EngineMode, backendURL: String) async -> ActionPlan {
+    private static let geminiSystemPrompt = """
+    You are an iOS Shortcuts & Cross-App Action Planner.
+    Convert the user's natural language request into a strict JSON object with this exact schema:
+    {
+      "intent_summary": "short human-readable summary",
+      "trigger": {"type": "voice_phrase|button_double_press|action_button|back_tap|manual", "value": "string"},
+      "steps": [
+        {
+          "action": "create_reminder|create_note|draft_message|open_camera_capture|set_volume|set_wifi|set_bluetooth|set_brightness|set_low_power_mode|set_do_not_disturb|custom_shortcut",
+          "parameters": {"key": "value"},
+          "ios_framework": "string",
+          "requires_confirmation": true or false
+        }
+      ],
+      "requires_confirmation": true or false,
+      "privacy_notes": []
+    }
+    Rules:
+    - Split multi-step requests into separate steps (e.g. volume zero + wifi off + bluetooth off = 3 steps: set_volume level="0", set_wifi state="off", set_bluetooth state="off").
+    - For draft_message: parameters MUST have "recipient", "body", "channel" ("imessage" or "whatsapp"), requires_confirmation = true.
+    - For create_reminder: parameters MUST have "title" and optional "due_in_minutes" (numeric string).
+    - For create_note: parameters MUST have "body".
+    - For set_volume / set_brightness: parameters MUST have "level" (0-100 string).
+    - For set_wifi / set_bluetooth / set_low_power_mode / set_do_not_disturb: parameters MUST have "state" ("on" or "off").
+    - For open_camera_capture: never covert/silent; add a privacy_note if user asked for silent/secret photo.
+    - Return ONLY valid JSON, no markdown code fences.
+    """
+
+    func plan(
+        prompt: String,
+        mode: EngineMode,
+        backendURL: String,
+        geminiAPIKey: String = ""
+    ) async -> ActionPlan {
         let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             return ActionPlan(
@@ -23,7 +55,17 @@ final class PlannerService: Sendable {
             )
         }
 
-        // If user selected Gemini or Claude Cloud and configured a backend URL, try Cloud first.
+        // 1. Direct Gemini 2.5 Flash if user entered a Gemini API key in Settings
+        let cleanKey = geminiAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if mode == .cloudGemini && !cleanKey.isEmpty {
+            if let geminiPlan = await fetchDirectGeminiPlan(prompt: trimmed, apiKey: cleanKey) {
+                var labeled = geminiPlan
+                labeled.engineLabel = "Gemini 2.5 Flash"
+                return labeled
+            }
+        }
+
+        // 2. Optional FastAPI + LangGraph backend if URL is configured
         if mode != .onDeviceAI,
            let url = URL(string: backendURL.trimmingCharacters(in: .whitespacesAndNewlines))?
             .appendingPathComponent("agent/plan") {
@@ -34,9 +76,59 @@ final class PlannerService: Sendable {
             }
         }
 
-        // Always-available On-Device AI / NaturalLanguage engine
+        // 3. Always-available On-Device AI / NaturalLanguage engine
         return planOnDevice(prompt: trimmed)
     }
+
+    // MARK: - Direct Gemini 2.5 Flash (AI Studio)
+
+    private func fetchDirectGeminiPlan(prompt: String, apiKey: String) async -> ActionPlan? {
+        guard let url = URL(
+            string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=\(apiKey)"
+        ) else { return nil }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let payload: [String: Any] = [
+            "system_instruction": ["parts": [["text": Self.geminiSystemPrompt]]],
+            "contents": [["role": "user", "parts": [["text": prompt]]]],
+            "generationConfig": [
+                "temperature": 0.1,
+                "responseMimeType": "application/json"
+            ]
+        ]
+
+        guard let body = try? JSONSerialization.data(withJSONObject: payload) else { return nil }
+        request.httpBody = body
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+                  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let candidates = root["candidates"] as? [[String: Any]],
+                  let content = candidates.first?["content"] as? [String: Any],
+                  let parts = content["parts"] as? [[String: Any]],
+                  let rawText = parts.first?["text"] as? String else {
+                return nil
+            }
+
+            let cleaned = rawText
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: "```json", with: "")
+                .replacingOccurrences(of: "```", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+
+            guard let jsonData = cleaned.data(using: .utf8) else { return nil }
+            return try JSONDecoder().decode(ActionPlan.self, from: jsonData)
+        } catch {
+            return nil
+        }
+    }
+
+    // MARK: - Optional FastAPI Backend Client
 
     private func fetchCloudPlan(prompt: String, provider: String, url: URL) async -> ActionPlan? {
         var request = URLRequest(url: url)
@@ -59,7 +151,7 @@ final class PlannerService: Sendable {
         }
     }
 
-    // MARK: - On-Device NLP Planner (NaturalLanguage + NSDataDetector)
+    // MARK: - On-Device NLP Planner (NaturalLanguage + System Controls)
 
     func planOnDevice(prompt: String) -> ActionPlan {
         let lower = prompt.lowercased()
@@ -67,7 +159,80 @@ final class PlannerService: Sendable {
         var steps: [ActionStep] = []
         var privacyNotes: [String] = []
 
-        // 1. Message drafting (uses NLTagger person-name extraction + regex fallback)
+        // 1. System controls (Volume, Wi-Fi, Bluetooth, Brightness, Low Power, Do Not Disturb)
+        if lower.contains("volume") || lower.contains("volum") || lower.contains("mute") {
+            let level = extractPercentage(from: lower, defaultOff: lower.contains("zero") || lower.contains("mute") || lower.contains("off") || lower.contains("0"))
+            steps.append(
+                ActionStep(
+                    action: .setVolume,
+                    parameters: ["level": String(level)],
+                    iosFramework: "Apple Shortcuts (Set Volume)",
+                    requiresConfirmation: false
+                )
+            )
+        }
+
+        if lower.contains("wi-fi") || lower.contains("wifi") {
+            let state = (lower.contains("wifi on") || lower.contains("wi-fi on") || lower.contains("turn on wifi")) ? "on" : "off"
+            steps.append(
+                ActionStep(
+                    action: .setWiFi,
+                    parameters: ["state": state],
+                    iosFramework: "Apple Shortcuts (Set Wi-Fi)",
+                    requiresConfirmation: false
+                )
+            )
+        }
+
+        if lower.contains("bluetooth") || lower.contains("bloototh") {
+            let state = (lower.contains("bluetooth on") || lower.contains("turn on bluetooth")) ? "on" : "off"
+            steps.append(
+                ActionStep(
+                    action: .setBluetooth,
+                    parameters: ["state": state],
+                    iosFramework: "Apple Shortcuts (Set Bluetooth)",
+                    requiresConfirmation: false
+                )
+            )
+        }
+
+        if lower.contains("brightness") {
+            let level = extractPercentage(from: lower, defaultOff: lower.contains("zero") || lower.contains("low") || lower.contains("dim"))
+            steps.append(
+                ActionStep(
+                    action: .setBrightness,
+                    parameters: ["level": String(level)],
+                    iosFramework: "Apple Shortcuts (Set Brightness)",
+                    requiresConfirmation: false
+                )
+            )
+        }
+
+        if lower.contains("low power") || lower.contains("battery saver") {
+            let state = lower.contains("off") ? "off" : "on"
+            steps.append(
+                ActionStep(
+                    action: .setLowPowerMode,
+                    parameters: ["state": state],
+                    iosFramework: "Apple Shortcuts (Low Power Mode)",
+                    requiresConfirmation: false
+                )
+            )
+        }
+
+        if lower.contains("do not disturb") || lower.contains("dnd") || lower.contains("focus mode") {
+            let state = lower.contains("off") ? "off" : "on"
+            steps.append(
+                ActionStep(
+                    action: .setDoNotDisturb,
+                    parameters: ["state": state],
+                    iosFramework: "Apple Shortcuts (Set Focus)",
+                    requiresConfirmation: false
+                )
+            )
+        }
+
+        // 2. Message drafting
         if lower.contains("message") || lower.contains("text ") || lower.contains("whatsapp") || lower.contains("tell ") {
             let recipient = extractPersonName(from: prompt) ?? extractRecipientRegex(from: prompt) ?? "Contact"
             let body = extractMessageBody(from: prompt, recipient: recipient)
@@ -85,7 +250,7 @@ final class PlannerService: Sendable {
             )
         }
 
-        // 2. Reminder creation (uses NSDataDetector + minute extraction)
+        // 3. Reminder creation
         if lower.contains("remind") || lower.contains("reminder") {
             let minutes = extractMinutes(from: lower)
             var params: [String: String] = ["title": cleanReminderTitle(from: prompt)]
@@ -102,7 +267,7 @@ final class PlannerService: Sendable {
             )
         }
 
-        // 3. Notes creation
+        // 4. Notes creation
         if lower.contains("note") || lower.contains("write this") || lower.contains("jot down") {
             let body = extractNoteBody(from: prompt)
             steps.append(
@@ -115,7 +280,7 @@ final class PlannerService: Sendable {
             )
         }
 
-        // 4. Camera quick capture + App Store privacy guardrail
+        // 5. Camera quick capture + App Store privacy guardrail
         if lower.contains("picture") || lower.contains("photo") || lower.contains("camera") || lower.contains("selfie") {
             if lower.contains("silent") || lower.contains("secret") || lower.contains("hidden") {
                 privacyNotes.append(
@@ -129,6 +294,12 @@ final class PlannerService: Sendable {
                     iosFramework: "AVFoundation / Camera",
                     requiresConfirmation: true
                 )
+            )
+        }
+
+        if steps.contains(where: { $0.action.isAppleShortcutsSystemAction }) {
+            privacyNotes.append(
+                "iOS requires Apple's Shortcuts app to change Wi-Fi, Bluetooth, or Volume. Tap 'Open Apple Shortcuts' to save it so Siri & Back Tap can run it."
             )
         }
 
@@ -153,6 +324,18 @@ final class PlannerService: Sendable {
         )
     }
 
+    private func extractPercentage(from lower: String, defaultOff: Bool) -> Int {
+        if defaultOff { return 0 }
+        let pattern = #"(\d{1,3})\s*%?"#
+        if let regex = try? NSRegularExpression(pattern: pattern),
+           let match = regex.firstMatch(in: lower, range: NSRange(lower.startIndex..., in: lower)),
+           let range = Range(match.range(at: 1), in: lower),
+           let value = Int(lower[range]) {
+            return min(max(value, 0), 100)
+        }
+        return 50
+    }
+
     private func extractTrigger(from lower: String) -> TriggerSpec {
         if lower.contains("two time") || lower.contains("double press") || lower.contains("double tap") {
             return TriggerSpec(type: .buttonDoublePress, value: "double_press")
@@ -163,12 +346,14 @@ final class PlannerService: Sendable {
         if lower.contains("action button") {
             return TriggerSpec(type: .actionButton, value: "action_button")
         }
-        if let range = lower.range(of: #"(?:when i say|say)\s+['\"]?([a-z0-9 _-]{2,24})"#, options: .regularExpression) {
+        if let range = lower.range(of: #"(?:when i say|say)\s+(?:hey\s+)?(?:siri\s+)?['\"]?([a-z0-9 _-]{2,24})"#, options: .regularExpression) {
             let raw = String(lower[range])
                 .replacingOccurrences(of: "when i say", with: "")
+                .replacingOccurrences(of: "hey siri", with: "")
+                .replacingOccurrences(of: "siri", with: "")
                 .replacingOccurrences(of: "say", with: "")
                 .trimmingCharacters(in: CharacterSet(charactersIn: " '\""))
-            let phrase = raw.components(separatedBy: " ").prefix(3).joined(separator: " ")
+            let phrase = raw.components(separatedBy: " ").prefix(2).joined(separator: " ")
             if !phrase.isEmpty {
                 return TriggerSpec(type: .voicePhrase, value: phrase)
             }

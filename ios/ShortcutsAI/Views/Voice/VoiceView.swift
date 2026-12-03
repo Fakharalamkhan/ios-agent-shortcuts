@@ -244,7 +244,8 @@ struct VoiceView: View {
         plannedAction = await PlannerService.shared.plan(
             prompt: text,
             mode: store.engineMode,
-            backendURL: store.backendURL
+            backendURL: store.backendURL,
+            geminiAPIKey: store.geminiAPIKey
         )
         isPlanning = false
     }

@@ -133,6 +133,40 @@ struct OnboardingSetupView: View {
                             }
                         }
 
+                        if selectedTrigger == .backTap || selectedTrigger == .actionButton {
+                            HStack(spacing: 10) {
+                                Image(systemName: "info.circle.fill")
+                                    .foregroundStyle(GlassTheme.warmChampagne)
+                                Text(selectedTrigger == .backTap
+                                     ? "iOS requires enabling Back Tap once in Settings → Accessibility → Touch → Back Tap → Double Tap → Ask Shortcuts AI."
+                                     : "iOS requires assigning Action Button once in Settings → Action Button → Shortcut → Ask Shortcuts AI.")
+                                    .font(.caption2)
+                                    .foregroundStyle(GlassTheme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 4)
+                                Button("Settings") {
+                                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                                        UIApplication.shared.open(url)
+                                    }
+                                }
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(GlassTheme.ctaGradient))
+                                .buttonStyle(.plain)
+                            }
+                            .padding(12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(GlassTheme.cardTint)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                            .strokeBorder(GlassTheme.warmChampagne.opacity(0.35), lineWidth: 1)
+                                    )
+                            )
+                        }
+
                         // Privacy badge
                         HStack(alignment: .top, spacing: 10) {
                             Image(systemName: "lock.shield.fill")

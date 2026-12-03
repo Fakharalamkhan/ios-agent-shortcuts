@@ -227,7 +227,8 @@ struct CreateShortcutView: View {
         var plan = await PlannerService.shared.plan(
             prompt: prompt,
             mode: store.engineMode,
-            backendURL: store.backendURL
+            backendURL: store.backendURL,
+            geminiAPIKey: store.geminiAPIKey
         )
         plan.trigger = TriggerSpec(
             type: selectedTrigger,

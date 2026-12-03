@@ -56,6 +56,15 @@ final class NativeExecutor {
                 outcomes.append(msg)
                 store.logAction(title: "Quick Camera", subtitle: "Explicit capture opened", category: .openCameraCapture)
 
+            case .setVolume, .setWiFi, .setBluetooth, .setBrightness, .setLowPowerMode, .setDoNotDisturb:
+                let shortcutName = plan.trigger.value.isEmpty ? "Turn Off" : plan.trigger.value
+                let ran = openAppleShortcut(named: shortcutName)
+                let msg = ran
+                    ? "Opened Apple Shortcuts for “\(shortcutName)”"
+                    : "Open Apple Shortcuts to add \(step.action.displayTitle)"
+                outcomes.append(msg)
+                store.logAction(title: step.action.displayTitle, subtitle: msg, category: step.action)
+
             case .customShortcut:
                 let instruction = step.parameters["instruction"] ?? plan.intentSummary
                 let msg = "Ran workflow: \(instruction)"
@@ -68,6 +77,23 @@ final class NativeExecutor {
         let summary = outcomes.joined(separator: " • ")
         store.showToast(summary.isEmpty ? "Done" : summary)
         return summary
+    }
+
+    func openAppleShortcutsCreator() {
+        if let url = URL(string: "shortcuts://create-shortcut") {
+            UIApplication.shared.open(url)
+        }
+    }
+
+    func openAppleShortcut(named name: String) -> Bool {
+        let encoded = name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        if let runURL = URL(string: "shortcuts://run-shortcut?name=\(encoded)"),
+           UIApplication.shared.canOpenURL(runURL) {
+            UIApplication.shared.open(runURL)
+            return true
+        }
+        openAppleShortcutsCreator()
+        return false
     }
 
     // MARK: - EventKit (Apple Reminders)

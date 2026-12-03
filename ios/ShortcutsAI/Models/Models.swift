@@ -95,7 +95,22 @@ enum ActionType: String, Codable, CaseIterable {
     case createNote = "create_note"
     case draftMessage = "draft_message"
     case openCameraCapture = "open_camera_capture"
+    case setVolume = "set_volume"
+    case setWiFi = "set_wifi"
+    case setBluetooth = "set_bluetooth"
+    case setBrightness = "set_brightness"
+    case setLowPowerMode = "set_low_power_mode"
+    case setDoNotDisturb = "set_do_not_disturb"
     case customShortcut = "custom_shortcut"
+
+    var isAppleShortcutsSystemAction: Bool {
+        switch self {
+        case .setVolume, .setWiFi, .setBluetooth, .setBrightness, .setLowPowerMode, .setDoNotDisturb:
+            return true
+        default:
+            return false
+        }
+    }
 
     var displayTitle: String {
         switch self {
@@ -103,6 +118,12 @@ enum ActionType: String, Codable, CaseIterable {
         case .createNote: return "Quick Note"
         case .draftMessage: return "Draft Message"
         case .openCameraCapture: return "Quick Camera"
+        case .setVolume: return "Set Volume"
+        case .setWiFi: return "Set Wi-Fi"
+        case .setBluetooth: return "Set Bluetooth"
+        case .setBrightness: return "Set Brightness"
+        case .setLowPowerMode: return "Low Power Mode"
+        case .setDoNotDisturb: return "Do Not Disturb"
         case .customShortcut: return "Custom Workflow"
         }
     }
@@ -113,6 +134,12 @@ enum ActionType: String, Codable, CaseIterable {
         case .createNote: return "note.text"
         case .draftMessage: return "message.fill"
         case .openCameraCapture: return "camera.fill"
+        case .setVolume: return "speaker.wave.2.fill"
+        case .setWiFi: return "wifi"
+        case .setBluetooth: return "dot.radiowaves.left.and.right"
+        case .setBrightness: return "sun.max.fill"
+        case .setLowPowerMode: return "battery.25percent"
+        case .setDoNotDisturb: return "moon.fill"
         case .customShortcut: return "wand.and.stars"
         }
     }

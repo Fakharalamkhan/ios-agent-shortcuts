@@ -30,6 +30,9 @@ final class AppStore: ObservableObject {
     @Published var backendURL: String {
         didSet { UserDefaults.standard.set(backendURL, forKey: Keys.backendURL) }
     }
+    @Published var geminiAPIKey: String {
+        didSet { UserDefaults.standard.set(geminiAPIKey, forKey: Keys.geminiAPIKey) }
+    }
     @Published var shortcuts: [SavedShortcut] {
         didSet { persistShortcuts() }
     }
@@ -58,6 +61,7 @@ final class AppStore: ObservableObject {
         static let defaultTrigger = "shortcutsai.defaultTrigger"
         static let engineMode = "shortcutsai.engineMode"
         static let backendURL = "shortcutsai.backendURL"
+        static let geminiAPIKey = "shortcutsai.geminiAPIKey"
         static let shortcuts = "shortcutsai.shortcuts"
     }
 
@@ -69,6 +73,7 @@ final class AppStore: ObservableObject {
         self.defaultTrigger = TriggerType(rawValue: ud.string(forKey: Keys.defaultTrigger) ?? "") ?? .voicePhrase
         self.engineMode = EngineMode(rawValue: ud.string(forKey: Keys.engineMode) ?? "") ?? .onDeviceAI
         self.backendURL = ud.string(forKey: Keys.backendURL) ?? ""
+        self.geminiAPIKey = ud.string(forKey: Keys.geminiAPIKey) ?? ""
 
         if let data = ud.data(forKey: Keys.shortcuts),
            let decoded = try? JSONDecoder().decode([SavedShortcut].self, from: data) {
@@ -113,7 +118,7 @@ final class AppStore: ObservableObject {
 
     func resetAllData() {
         let ud = UserDefaults.standard
-        [Keys.onboarded, Keys.firstName, Keys.role, Keys.defaultTrigger, Keys.engineMode, Keys.backendURL, Keys.shortcuts]
+        [Keys.onboarded, Keys.firstName, Keys.role, Keys.defaultTrigger, Keys.engineMode, Keys.backendURL, Keys.geminiAPIKey, Keys.shortcuts]
             .forEach { ud.removeObject(forKey: $0) }
         hasCompletedOnboarding = false
         firstName = ""
@@ -121,6 +126,7 @@ final class AppStore: ObservableObject {
         defaultTrigger = .voicePhrase
         engineMode = .onDeviceAI
         backendURL = ""
+        geminiAPIKey = ""
         shortcuts = []
         recentActions = []
         savedNotes = []

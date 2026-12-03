@@ -148,11 +148,13 @@ struct ActionCardView: View {
             }
 
             // Action Buttons
-            if onRun != nil || onSave != nil {
-                HStack(spacing: 10) {
-                    if let onRun {
-                        Button(action: onRun) {
-                            Label(plan.requiresConfirmation ? "Confirm & Run" : "Run Now", systemImage: "play.fill")
+            if onRun != nil || onSave != nil || plan.steps.contains(where: { $0.action.isAppleShortcutsSystemAction }) {
+                VStack(spacing: 8) {
+                    if plan.steps.contains(where: { $0.action.isAppleShortcutsSystemAction }) {
+                        Button {
+                            NativeExecutor.shared.openAppleShortcutsCreator()
+                        } label: {
+                            Label("Open Apple Shortcuts to Add", systemImage: "square.grid.2x2.fill")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
@@ -167,22 +169,47 @@ struct ActionCardView: View {
                         .buttonStyle(.plain)
                     }
 
-                    if let onSave {
-                        Button(action: onSave) {
-                            Label("Save", systemImage: "bookmark.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                                .padding(.horizontal, 18)
-                                .frame(maxWidth: onRun == nil ? .infinity : nil, minHeight: 44)
-                                .background(
-                                    Capsule()
-                                        .fill(Color.white.opacity(0.12))
-                                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
-                                )
+                    if onRun != nil || onSave != nil {
+                        HStack(spacing: 10) {
+                            if let onRun {
+                                Button(action: onRun) {
+                                    Label(plan.requiresConfirmation ? "Confirm & Run" : "Run Now", systemImage: "play.fill")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                        .background(
+                                            Capsule()
+                                                .fill(
+                                                    plan.steps.contains(where: { $0.action.isAppleShortcutsSystemAction })
+                                                        ? AnyShapeStyle(Color.white.opacity(0.12))
+                                                        : AnyShapeStyle(GlassTheme.ctaGradient)
+                                                )
+                                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            if let onSave {
+                                Button(action: onSave) {
+                                    Label("Save", systemImage: "bookmark.fill")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 18)
+                                        .frame(maxWidth: onRun == nil ? .infinity : nil, minHeight: 44)
+                                        .background(
+                                            Capsule()
+                                                .fill(Color.white.opacity(0.12))
+                                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                                        )
+                                }
+                                .fixedSize(horizontal: onRun != nil, vertical: false)
+                                .buttonStyle(.plain)
+                            }
                         }
-                        .fixedSize(horizontal: onRun != nil, vertical: false)
-                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -207,6 +234,24 @@ struct ActionCardView: View {
             return step.parameters["body"] ?? "Quick note"
         case .openCameraCapture:
             return "Opens iOS Camera with explicit capture controls"
+        case .setVolume:
+            let level = step.parameters["level"] ?? "0"
+            return "Set iPhone media volume to \(level)% (via Apple Shortcuts)"
+        case .setWiFi:
+            let state = (step.parameters["state"] ?? "off").uppercased()
+            return "Turn Wi-Fi \(state) (via Apple Shortcuts)"
+        case .setBluetooth:
+            let state = (step.parameters["state"] ?? "off").uppercased()
+            return "Turn Bluetooth \(state) (via Apple Shortcuts)"
+        case .setBrightness:
+            let level = step.parameters["level"] ?? "30"
+            return "Set screen brightness to \(level)% (via Apple Shortcuts)"
+        case .setLowPowerMode:
+            let state = (step.parameters["state"] ?? "on").uppercased()
+            return "Turn Low Power Mode \(state) (via Apple Shortcuts)"
+        case .setDoNotDisturb:
+            let state = (step.parameters["state"] ?? "on").uppercased()
+            return "Turn Do Not Disturb \(state) (via Apple Shortcuts)"
         case .customShortcut:
             return step.parameters["instruction"] ?? "Custom workflow"
         }

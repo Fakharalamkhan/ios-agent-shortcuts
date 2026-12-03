@@ -31,14 +31,20 @@ struct SettingsSheetView: View {
                             }
                         }
 
+                        if store.engineMode == .cloudGemini {
+                            SecureField("Gemini API Key (Direct — no server needed)", text: $store.geminiAPIKey)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                        }
+
                         if store.engineMode != .onDeviceAI {
-                            TextField("Backend HTTPS URL (e.g. https://your-api.onrender.com)", text: $store.backendURL)
+                            TextField("Optional Backend URL (e.g. https://your-api.onrender.com)", text: $store.backendURL)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .keyboardType(.URL)
                         }
 
-                        Text("On-Device AI runs completely offline and free. Gemini / Claude Cloud mode uses your FastAPI + LangGraph backend for complex multi-step workflows.")
+                        Text("Paste your Gemini API key above to run Gemini 2.5 Flash directly from your iPhone (stored locally only), or stay on On-Device AI for instant offline mode.")
                             .font(.caption)
                             .foregroundStyle(GlassTheme.textSecondary)
                     }
@@ -53,6 +59,20 @@ struct SettingsSheetView: View {
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.9))
                         .padding(.vertical, 4)
+
+                        Button {
+                            NativeExecutor.shared.openAppleShortcutsCreator()
+                        } label: {
+                            Label("Open Apple Shortcuts App", systemImage: "square.grid.2x2.fill")
+                        }
+
+                        Button {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
+                            }
+                        } label: {
+                            Label("Open iPhone Settings", systemImage: "gear")
+                        }
                     }
                     .listRowBackground(rowBg)
 
