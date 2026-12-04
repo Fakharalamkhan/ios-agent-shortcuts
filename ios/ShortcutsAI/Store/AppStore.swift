@@ -22,6 +22,12 @@ final class AppStore: ObservableObject {
     @Published var slowVoiceDefault: Bool {
         didSet { UserDefaults.standard.set(slowVoiceDefault, forKey: Keys.slowVoice) }
     }
+    @Published var useNeuralVoice: Bool {
+        didSet { UserDefaults.standard.set(useNeuralVoice, forKey: Keys.useNeuralVoice) }
+    }
+    @Published var coachVoiceName: String {
+        didSet { UserDefaults.standard.set(coachVoiceName, forKey: Keys.coachVoiceName) }
+    }
     @Published var showEnglishTranslations: Bool {
         didSet { UserDefaults.standard.set(showEnglishTranslations, forKey: Keys.showTranslations) }
     }
@@ -77,6 +83,8 @@ final class AppStore: ObservableObject {
         static let geminiAPIKey = "german.geminiAPIKey"
         static let legacyGeminiKey = "shortcutsai.geminiAPIKey"
         static let slowVoice = "german.slowVoice"
+        static let useNeuralVoice = "german.useNeuralVoice"
+        static let coachVoiceName = "german.coachVoiceName"
         static let showTranslations = "german.showTranslations"
         static let vocabulary = "german.vocabulary"
         static let notes = "german.notes"
@@ -95,6 +103,8 @@ final class AppStore: ObservableObject {
         let savedKey = ud.string(forKey: Keys.geminiAPIKey) ?? ud.string(forKey: Keys.legacyGeminiKey) ?? ""
         self.geminiAPIKey = savedKey
         self.slowVoiceDefault = ud.bool(forKey: Keys.slowVoice)
+        self.useNeuralVoice = ud.object(forKey: Keys.useNeuralVoice) == nil ? true : ud.bool(forKey: Keys.useNeuralVoice)
+        self.coachVoiceName = ud.string(forKey: Keys.coachVoiceName) ?? CoachVoiceOption.aoede.rawValue
         self.showEnglishTranslations = ud.object(forKey: Keys.showTranslations) == nil ? true : ud.bool(forKey: Keys.showTranslations)
 
         if let data = ud.data(forKey: Keys.vocabulary),

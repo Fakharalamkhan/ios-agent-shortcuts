@@ -632,12 +632,12 @@ struct CoachView: View {
             }
             .padding(.bottom, 14)
         }
-        // Auto-send after ~1.8 seconds of silence once the user has spoken!
+        // Auto-send after ~1.2 seconds of silence once the user has spoken!
         .onChange(of: speech.transcript) { _, newValue in
             guard speech.isListening, !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             silenceTask?.cancel()
             silenceTask = Task {
-                try? await Task.sleep(for: .seconds(1.8))
+                try? await Task.sleep(for: .seconds(1.2))
                 guard !Task.isCancelled, speech.isListening else { return }
                 await MainActor.run {
                     finishVoiceTurnAndSend()

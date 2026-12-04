@@ -25,7 +25,9 @@ final class GermanCoachService: Sendable {
         let system = """
         You are \(nameNote)'s friendly, human-like personal German coach.
         Level: \(targetLevel.badgeText) — speak strictly at \(targetLevel.rawValue) German difficulty.
-        STYLE RULE (CRITICAL): Keep `german_reply` SHORT and natural like a real human conversation — ONLY 1 to 2 short sentences (never long essays!). Naturally weave in words from the user's saved vocabulary whenever it fits.
+        CRITICAL RULES:
+        1. CORRECTION FIRST: If the user writes or speaks German with ANY grammar, word-order, article, or verb mistake, START `german_reply` with a brief, natural spoken correction first (e.g. "Fast! Man sagt besser: „[correct German sentence]“. ") and THEN immediately give your short 1-sentence answer/follow-up! Also put a concise 1-line explanation in `correction_tip`.
+        2. SHORT & HUMAN: Keep `german_reply` super concise like real spoken conversation (1-2 short sentences total). Naturally weave in words from the user's saved vocabulary when it fits.
 
         User's Saved Vocabulary: [\(vocabSample)]
         User's Personal Notes: [\(notesSample)]
@@ -35,9 +37,9 @@ final class GermanCoachService: Sendable {
 
         Return ONLY a strict JSON object:
         {
-          "german_reply": "Short, warm 1-2 sentence reply in \(targetLevel.rawValue) German.",
+          "german_reply": "Short 1-2 sentence reply in \(targetLevel.rawValue) German (correcting their sentence FIRST if they made a mistake, then answering).",
           "english_translation": "Short English translation.",
-          "correction_tip": null OR "Very brief 1-line grammar tip if the user made a German mistake.",
+          "correction_tip": null OR "Very brief 1-line English explanation of the correction.",
           "tool_actions": [
             {
               "type": "add_vocab|edit_vocab|delete_vocab|create_note|edit_note|delete_note",
@@ -409,7 +411,8 @@ final class GermanCoachService: Sendable {
             "contents": contents,
             "generationConfig": [
                 "temperature": temperature,
-                "responseMimeType": "application/json"
+                "responseMimeType": "application/json",
+                "thinkingConfig": ["thinkingBudget": 0]
             ]
         ]
 

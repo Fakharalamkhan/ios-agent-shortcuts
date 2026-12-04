@@ -40,6 +40,19 @@ struct SettingsSheetView: View {
                     .listRowBackground(rowBg)
 
                     Section("Voice & Display") {
+                        Toggle("Gemini Neural Human Voice", isOn: $store.useNeuralVoice)
+                        if store.useNeuralVoice {
+                            Picker("Coach Voice", selection: $store.coachVoiceName) {
+                                ForEach(CoachVoiceOption.allCases) { opt in
+                                    Text(opt.label).tag(opt.rawValue)
+                                }
+                            }
+                            Button {
+                                GermanVoiceService.shared.speak("Hallo \(store.firstName.isEmpty ? "" : store.firstName)! Wie geht es dir heute?", slow: store.slowVoiceDefault)
+                            } label: {
+                                Label("Test Coach Voice", systemImage: "speaker.wave.2.fill")
+                            }
+                        }
                         Toggle("Slow German Voice by Default", isOn: $store.slowVoiceDefault)
                         Toggle("Show English Translations in Chat", isOn: $store.showEnglishTranslations)
                     }
