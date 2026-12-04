@@ -37,12 +37,35 @@ final class AppStore: ObservableObject {
     @Published var dailyLesson: DailyLesson? {
         didSet { persistDailyLesson() }
     }
+    @Published var chatSessions: [ChatSession] {
+        didSet { persistChatSessions() }
+    }
+    @Published var activeChatId: UUID
 
     // Active UI navigation & session state
     @Published var selectedTab: MainTab = .coach
     @Published var coachMode: CoachMode = .chat
-    @Published var chatMessages: [GermanChatMessage] = []
     @Published var pendingCoachPrompt: String? = nil
+
+    var chatMessages: [GermanChatMessage] {
+        get {
+            chatSessions.first(where: { $0.id == activeChatId })?.messages ?? []
+        }
+        set {
+            if let idx = chatSessions.firstIndex(where: { $0.id == activeChatId }) {
+                chatSessions[idx].messages = newValue
+                chatSessions[idx].updatedAt = Date()
+                if chatSessions[idx].title == "New Chat",
+                   let firstUser = newValue.first(where: { $0.isUser }) {
+                    chatSessions[idx].title = String(firstUser.germanText.prefix(34))
+                }
+            } else {
+                let title = newValue.first(where: { $0.isUser }).map { String($0.germanText.prefix(34)) } ?? "New Chat"
+                let session = ChatSession(id: activeChatId, title: title, messages: newValue, updatedAt: Date())
+                chatSessions.insert(session, at: 0)
+            }
+        }
+    }
     @Published var selectedWordForInspection: SelectedWordContext? = nil
     @Published var toastMessage: String? = nil
 
@@ -59,6 +82,7 @@ final class AppStore: ObservableObject {
         static let notes = "german.notes"
         static let completedGrammar = "german.completedGrammar"
         static let dailyLesson = "german.dailyLesson"
+        static let chatSessions = "german.chatSessions"
     }
 
     init() {
@@ -94,6 +118,42 @@ final class AppStore: ObservableObject {
             self.dailyLesson = decoded
         } else {
             self.dailyLesson = nil
+        }
+
+        if let data = ud.data(forKey: Keys.chatSessions),
+           let decoded = try? JSONDecoder().decode([ChatSession].self, from: data),
+           !decoded.isEmpty {
+            self.chatSessions = decoded
+            self.activeChatId = decoded[0].id
+        } else {
+            let initial = ChatSession(title: "New Chat", messages: [])
+            self.chatSessions = [initial]
+            self.activeChatId = initial.id
+        }
+    }
+
+    func startNewChat() {
+        // Reuse current chat if it's already empty
+        if let current = chatSessions.first(where: { $0.id == activeChatId }), current.messages.isEmpty {
+            return
+        }
+        let fresh = ChatSession(title: "New Chat", messages: [], updatedAt: Date())
+        chatSessions.insert(fresh, at: 0)
+        activeChatId = fresh.id
+    }
+
+    func selectChat(_ id: UUID) {
+        activeChatId = id
+    }
+
+    func deleteChat(_ id: UUID) {
+        chatSessions.removeAll { $0.id == id }
+        if chatSessions.isEmpty {
+            let fresh = ChatSession(title: "New Chat", messages: [])
+            chatSessions = [fresh]
+            activeChatId = fresh.id
+        } else if activeChatId == id {
+            activeChatId = chatSessions[0].id
         }
     }
 
@@ -232,7 +292,7 @@ final class AppStore: ObservableObject {
 
     func resetAllData() {
         let ud = UserDefaults.standard
-        [Keys.onboarded, Keys.firstName, Keys.targetLevel, Keys.studyPace, Keys.slowVoice, Keys.showTranslations, Keys.vocabulary, Keys.notes, Keys.completedGrammar, Keys.dailyLesson]
+        [Keys.onboarded, Keys.firstName, Keys.targetLevel, Keys.studyPace, Keys.slowVoice, Keys.showTranslations, Keys.vocabulary, Keys.notes, Keys.completedGrammar, Keys.dailyLesson, Keys.chatSessions]
             .forEach { ud.removeObject(forKey: $0) }
         hasCompletedOnboarding = false
         firstName = ""
@@ -244,7 +304,9 @@ final class AppStore: ObservableObject {
         notes = []
         completedGrammarIds = []
         dailyLesson = nil
-        chatMessages = []
+        let fresh = ChatSession(title: "New Chat", messages: [])
+        chatSessions = [fresh]
+        activeChatId = fresh.id
         selectedTab = .coach
         coachMode = .chat
     }
@@ -266,6 +328,12 @@ final class AppStore: ObservableObject {
             UserDefaults.standard.set(data, forKey: Keys.dailyLesson)
         } else {
             UserDefaults.standard.removeObject(forKey: Keys.dailyLesson)
+        }
+    }
+
+    private func persistChatSessions() {
+        if let data = try? JSONEncoder().encode(chatSessions) {
+            UserDefaults.standard.set(data, forKey: Keys.chatSessions)
         }
     }
 }

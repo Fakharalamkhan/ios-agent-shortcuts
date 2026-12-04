@@ -208,14 +208,21 @@ struct NoteAssistResult: Codable, Equatable {
     }
 }
 
-struct GermanChatMessage: Identifiable, Equatable {
-    let id: UUID = UUID()
-    let isUser: Bool
-    let germanText: String
+struct GermanChatMessage: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var isUser: Bool
+    var germanText: String
     var englishTranslation: String?
     var correctionTip: String?
     var toolSummary: String?
-    let timestamp: Date = Date()
+    var timestamp: Date = Date()
+}
+
+struct ChatSession: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var title: String
+    var messages: [GermanChatMessage]
+    var updatedAt: Date = Date()
 }
 
 struct CoachReplyPayload: Codable {

@@ -10,6 +10,7 @@ struct CoachView: View {
     @State private var inputText: String = ""
     @State private var isSending: Bool = false
     @State private var showSettings: Bool = false
+    @State private var showChatHistory: Bool = false
     @State private var pulseScale: CGFloat = 1.0
     @State private var silenceTask: Task<Void, Never>? = nil
     @FocusState private var isInputFocused: Bool
@@ -33,14 +34,28 @@ struct CoachView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Top Bar: Greeting + Level | Icon-Only Chat/Speak Toggle | Settings
-            HStack(spacing: 10) {
+            // Top Bar: Saved Chats | Greeting + Level | Icon-Only Chat/Speak Toggle | New Chat | Settings
+            HStack(spacing: 8) {
+                Button {
+                    showChatHistory = true
+                } label: {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(GlassTheme.cardTint))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                }
+                .accessibilityLabel("Saved Chats")
+                .buttonStyle(.plain)
+
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Hallo, \(greetingName)")
-                        .font(.title3.bold())
+                        .font(.headline.bold())
                         .foregroundStyle(.white)
+                        .lineLimit(1)
                     Text(store.targetLevel.badgeText)
-                        .font(.caption.weight(.semibold))
+                        .font(.caption2.weight(.semibold))
                         .foregroundStyle(GlassTheme.warmChampagne)
                 }
 
@@ -51,7 +66,7 @@ struct CoachView: View {
                     iconModeButton(.chat, icon: "bubble.left.fill", label: "Chat mode")
                     iconModeButton(.voice, icon: "mic.fill", label: "Speak mode")
                 }
-                .padding(4)
+                .padding(3)
                 .background(
                     Capsule()
                         .fill(GlassTheme.cardTint)
@@ -59,18 +74,32 @@ struct CoachView: View {
                 )
 
                 Button {
-                    showSettings = true
+                    withAnimation { store.startNewChat() }
                 } label: {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 15))
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
-                        .frame(width: 38, height: 38)
+                        .frame(width: 36, height: 36)
                         .background(Circle().fill(GlassTheme.cardTint))
                         .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                 }
+                .accessibilityLabel("New Chat")
+                .buttonStyle(.plain)
+
+                Button {
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 14))
+                        .foregroundStyle(.white)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(GlassTheme.cardTint))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                }
+                .accessibilityLabel("Settings")
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 10)
 
@@ -83,6 +112,9 @@ struct CoachView: View {
         .sheet(isPresented: $showSettings) {
             SettingsSheetView()
                 .environmentObject(store)
+        }
+        .sheet(isPresented: $showChatHistory) {
+            savedChatsSheet
         }
         .onChange(of: store.pendingCoachPrompt) { _, newPrompt in
             if let prompt = newPrompt, !prompt.isEmpty {
@@ -646,6 +678,82 @@ struct CoachView: View {
         }
         .accessibilityLabel(label)
         .buttonStyle(.plain)
+    }
+
+    private var savedChatsSheet: some View {
+        NavigationStack {
+            ZStack {
+                AmbientGlassBackground()
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 12) {
+                        Button {
+                            store.startNewChat()
+                            showChatHistory = false
+                        } label: {
+                            Label("Start New Chat Page", systemImage: "square.and.pencil")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, minHeight: 46)
+                                .background(Capsule().fill(GlassTheme.ctaGradient))
+                        }
+                        .buttonStyle(.plain)
+
+                        ForEach(store.chatSessions) { session in
+                            let isActive = session.id == store.activeChatId
+                            Button {
+                                store.selectChat(session.id)
+                                showChatHistory = false
+                            } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(session.title)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+                                        Text(session.messages.last?.germanText ?? "Empty chat")
+                                            .font(.caption)
+                                            .foregroundStyle(GlassTheme.textSecondary)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    VStack(alignment: .trailing, spacing: 4) {
+                                        Text(session.updatedAt, style: .relative)
+                                            .font(.caption2)
+                                            .foregroundStyle(GlassTheme.textMuted)
+                                        if isActive {
+                                            Text("Active")
+                                                .font(.caption2.weight(.bold))
+                                                .foregroundStyle(GlassTheme.warmChampagne)
+                                        }
+                                    }
+                                }
+                                .padding(14)
+                                .glassCard(cornerRadius: 18, isSelected: isActive)
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button(role: .destructive) {
+                                    store.deleteChat(session.id)
+                                } label: {
+                                    Label("Delete Chat Page", systemImage: "trash")
+                                }
+                            }
+                        }
+                    }
+                    .padding(18)
+                }
+            }
+            .navigationTitle("Saved Chats")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { showChatHistory = false }
+                }
+            }
+        }
+        .tint(GlassTheme.lavenderGlow)
+        .preferredColorScheme(.dark)
     }
 
     private func sendCurrentInput() {
