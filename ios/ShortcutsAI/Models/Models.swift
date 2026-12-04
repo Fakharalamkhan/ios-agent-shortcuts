@@ -81,7 +81,8 @@ enum StudyPace: String, CaseIterable, Codable, Identifiable {
 enum MainTab: Int, CaseIterable {
     case coach = 0
     case vocabulary = 1
-    case prep = 2
+    case notes = 2
+    case prep = 3
 }
 
 enum CoachMode: String, CaseIterable {
@@ -163,12 +164,57 @@ struct VocabWord: Codable, Identifiable, Equatable {
     }
 }
 
+struct PersonalNote: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var title: String
+    var body: String
+    var updatedAt: Date = Date()
+}
+
+struct AgentToolAction: Codable, Equatable {
+    var type: String // add_vocab, edit_vocab, delete_vocab, create_note, edit_note, delete_note
+    var german: String?
+    var article: String?
+    var english: String?
+    var partOfSpeech: String?
+    var pronunciation: String?
+    var presentExample: String?
+    var pastExample: String?
+    var futureExample: String?
+    var noteTitle: String?
+    var noteBody: String?
+
+    enum CodingKeys: String, CodingKey {
+        case type, german, article, english
+        case partOfSpeech = "part_of_speech"
+        case pronunciation
+        case presentExample = "present_example"
+        case pastExample = "past_example"
+        case futureExample = "future_example"
+        case noteTitle = "note_title"
+        case noteBody = "note_body"
+    }
+}
+
+struct NoteAssistResult: Codable, Equatable {
+    var revisedTitle: String
+    var revisedBody: String
+    var feedback: String
+
+    enum CodingKeys: String, CodingKey {
+        case revisedTitle = "revised_title"
+        case revisedBody = "revised_body"
+        case feedback
+    }
+}
+
 struct GermanChatMessage: Identifiable, Equatable {
     let id: UUID = UUID()
     let isUser: Bool
     let germanText: String
     var englishTranslation: String?
     var correctionTip: String?
+    var toolSummary: String?
     let timestamp: Date = Date()
 }
 
@@ -176,11 +222,13 @@ struct CoachReplyPayload: Codable {
     var germanReply: String
     var englishTranslation: String
     var correctionTip: String?
+    var toolActions: [AgentToolAction]?
 
     enum CodingKeys: String, CodingKey {
         case germanReply = "german_reply"
         case englishTranslation = "english_translation"
         case correctionTip = "correction_tip"
+        case toolActions = "tool_actions"
     }
 }
 

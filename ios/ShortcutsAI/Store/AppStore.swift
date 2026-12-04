@@ -28,6 +28,9 @@ final class AppStore: ObservableObject {
     @Published var vocabulary: [VocabWord] {
         didSet { persistVocabulary() }
     }
+    @Published var notes: [PersonalNote] {
+        didSet { persistNotes() }
+    }
     @Published var completedGrammarIds: Set<String> {
         didSet { UserDefaults.standard.set(Array(completedGrammarIds), forKey: Keys.completedGrammar) }
     }
@@ -53,6 +56,7 @@ final class AppStore: ObservableObject {
         static let slowVoice = "german.slowVoice"
         static let showTranslations = "german.showTranslations"
         static let vocabulary = "german.vocabulary"
+        static let notes = "german.notes"
         static let completedGrammar = "german.completedGrammar"
         static let dailyLesson = "german.dailyLesson"
     }
@@ -74,6 +78,13 @@ final class AppStore: ObservableObject {
             self.vocabulary = decoded
         } else {
             self.vocabulary = []
+        }
+
+        if let data = ud.data(forKey: Keys.notes),
+           let decoded = try? JSONDecoder().decode([PersonalNote].self, from: data) {
+            self.notes = decoded
+        } else {
+            self.notes = []
         }
 
         self.completedGrammarIds = Set(ud.stringArray(forKey: Keys.completedGrammar) ?? [])
@@ -116,6 +127,85 @@ final class AppStore: ObservableObject {
         vocabulary.removeAll { $0.id == id }
     }
 
+    func saveNote(_ note: PersonalNote) {
+        var updated = note
+        updated.updatedAt = Date()
+        if let idx = notes.firstIndex(where: { $0.id == updated.id }) {
+            notes[idx] = updated
+        } else {
+            notes.insert(updated, at: 0)
+        }
+    }
+
+    func deleteNote(_ id: UUID) {
+        notes.removeAll { $0.id == id }
+    }
+
+    /// Executes structured tool actions returned by the Gemini Coach (add/edit/delete Vocabulary & Notes).
+    func applyToolActions(_ actions: [AgentToolAction]) -> String? {
+        guard !actions.isEmpty else { return nil }
+        var logs: [String] = []
+
+        for act in actions {
+            switch act.type.lowercased() {
+            case "add_vocab", "edit_vocab":
+                guard let german = act.german?.trimmingCharacters(in: .whitespacesAndNewlines), !german.isEmpty else { continue }
+                let existing = vocabulary.first { $0.german.caseInsensitiveCompare(german) == .orderedSame }
+                let word = VocabWord(
+                    id: existing?.id ?? UUID(),
+                    german: german,
+                    article: act.article ?? existing?.article ?? "",
+                    english: act.english ?? existing?.english ?? "",
+                    partOfSpeech: act.partOfSpeech ?? existing?.partOfSpeech ?? "Word",
+                    pronunciation: act.pronunciation ?? existing?.pronunciation ?? "",
+                    presentExample: act.presentExample ?? existing?.presentExample ?? "",
+                    pastExample: act.pastExample ?? existing?.pastExample ?? "",
+                    futureExample: act.futureExample ?? existing?.futureExample ?? ""
+                )
+                saveWord(word)
+                logs.append("\(existing == nil ? "Added" : "Updated") vocab “\(word.displayGerman)”")
+
+            case "delete_vocab":
+                guard let german = act.german?.trimmingCharacters(in: .whitespacesAndNewlines), !german.isEmpty else { continue }
+                let before = vocabulary.count
+                vocabulary.removeAll { $0.german.caseInsensitiveCompare(german) == .orderedSame || $0.displayGerman.caseInsensitiveCompare(german) == .orderedSame }
+                if vocabulary.count < before {
+                    logs.append("Deleted vocab “\(german)”")
+                }
+
+            case "create_note", "edit_note":
+                let title = (act.noteTitle?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? "German Note"
+                let body = act.noteBody ?? ""
+                if let idx = notes.firstIndex(where: { $0.title.caseInsensitiveCompare(title) == .orderedSame }) {
+                    notes[idx].body = body
+                    notes[idx].updatedAt = Date()
+                    logs.append("Updated note “\(title)”")
+                } else {
+                    notes.insert(PersonalNote(title: title, body: body), at: 0)
+                    logs.append("Created note “\(title)”")
+                }
+
+            case "delete_note":
+                guard let title = act.noteTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { continue }
+                let before = notes.count
+                notes.removeAll { $0.title.caseInsensitiveCompare(title) == .orderedSame }
+                if notes.count < before {
+                    logs.append("Deleted note “\(title)”")
+                }
+
+            default:
+                break
+            }
+        }
+
+        if !logs.isEmpty {
+            let summary = logs.joined(separator: " • ")
+            showToast(summary)
+            return summary
+        }
+        return nil
+    }
+
     func toggleGrammarCompleted(_ id: String) {
         if completedGrammarIds.contains(id) {
             completedGrammarIds.remove(id)
@@ -142,7 +232,7 @@ final class AppStore: ObservableObject {
 
     func resetAllData() {
         let ud = UserDefaults.standard
-        [Keys.onboarded, Keys.firstName, Keys.targetLevel, Keys.studyPace, Keys.slowVoice, Keys.showTranslations, Keys.vocabulary, Keys.completedGrammar, Keys.dailyLesson]
+        [Keys.onboarded, Keys.firstName, Keys.targetLevel, Keys.studyPace, Keys.slowVoice, Keys.showTranslations, Keys.vocabulary, Keys.notes, Keys.completedGrammar, Keys.dailyLesson]
             .forEach { ud.removeObject(forKey: $0) }
         hasCompletedOnboarding = false
         firstName = ""
@@ -151,6 +241,7 @@ final class AppStore: ObservableObject {
         slowVoiceDefault = false
         showEnglishTranslations = true
         vocabulary = []
+        notes = []
         completedGrammarIds = []
         dailyLesson = nil
         chatMessages = []
@@ -161,6 +252,12 @@ final class AppStore: ObservableObject {
     private func persistVocabulary() {
         if let data = try? JSONEncoder().encode(vocabulary) {
             UserDefaults.standard.set(data, forKey: Keys.vocabulary)
+        }
+    }
+
+    private func persistNotes() {
+        if let data = try? JSONEncoder().encode(notes) {
+            UserDefaults.standard.set(data, forKey: Keys.notes)
         }
     }
 

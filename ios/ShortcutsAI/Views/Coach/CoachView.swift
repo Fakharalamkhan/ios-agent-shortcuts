@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Tab 1 — Personal German Coach (Chat + de-DE Voice).
-/// Tap or hold ANY German word in messages to see its meaning, play pronunciation, or save to Vocabulary.
+/// Tab 1 — Personal German Coach (Icon-only Chat / Speak switcher + Live Hands-Free Speak Conversation).
+/// Tap or hold ANY German word to see its meaning, play pronunciation, or save to Vocabulary.
 struct CoachView: View {
     @EnvironmentObject private var store: AppStore
     @StateObject private var speech = SpeechService()
@@ -11,6 +11,7 @@ struct CoachView: View {
     @State private var isSending: Bool = false
     @State private var showSettings: Bool = false
     @State private var pulseScale: CGFloat = 1.0
+    @State private var silenceTask: Task<Void, Never>? = nil
     @FocusState private var isInputFocused: Bool
 
     private var canSend: Bool {
@@ -22,9 +23,17 @@ struct CoachView: View {
         return t.isEmpty ? "there" : t
     }
 
+    private var latestUserMessage: GermanChatMessage? {
+        store.chatMessages.last(where: { $0.isUser })
+    }
+
+    private var latestCoachMessage: GermanChatMessage? {
+        store.chatMessages.last(where: { !$0.isUser })
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            // Top Bar: Level badge + Chat/Speak toggle + Settings gear
+            // Top Bar: Greeting + Level | Icon-Only Chat/Speak Toggle | Settings
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Hallo, \(greetingName)")
@@ -37,12 +46,12 @@ struct CoachView: View {
 
                 Spacer()
 
-                // Chat | Speak toggle
-                HStack(spacing: 3) {
-                    modePill(.chat, icon: "bubble.left.fill")
-                    modePill(.voice, icon: "mic.fill")
+                // Icon-only Chat / Speak toggle (clean, zero text clutter)
+                HStack(spacing: 4) {
+                    iconModeButton(.chat, icon: "bubble.left.fill", label: "Chat mode")
+                    iconModeButton(.voice, icon: "mic.fill", label: "Speak mode")
                 }
-                .padding(3)
+                .padding(4)
                 .background(
                     Capsule()
                         .fill(GlassTheme.cardTint)
@@ -55,7 +64,7 @@ struct CoachView: View {
                     Image(systemName: "gearshape.fill")
                         .font(.system(size: 15))
                         .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 38, height: 38)
                         .background(Circle().fill(GlassTheme.cardTint))
                         .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                 }
@@ -79,14 +88,14 @@ struct CoachView: View {
             if let prompt = newPrompt, !prompt.isEmpty {
                 store.pendingCoachPrompt = nil
                 store.coachMode = .chat
-                sendPrompt(prompt)
+                sendPrompt(prompt, speakReply: false)
             }
         }
         .onAppear {
             if let prompt = store.pendingCoachPrompt, !prompt.isEmpty {
                 store.pendingCoachPrompt = nil
                 store.coachMode = .chat
-                sendPrompt(prompt)
+                sendPrompt(prompt, speakReply: false)
             }
         }
     }
@@ -95,7 +104,6 @@ struct CoachView: View {
 
     private var chatContent: some View {
         VStack(spacing: 0) {
-            // Subtle controls row (Translations toggle + New Chat)
             if !store.chatMessages.isEmpty {
                 HStack(spacing: 10) {
                     Text("Tap or hold any German word for meaning & voice")
@@ -148,7 +156,7 @@ struct CoachView: View {
                     Text("Sprich oder schreib auf Deutsch")
                         .font(.title3.weight(.bold))
                         .foregroundStyle(.white)
-                    Text("Practice daily German conversation, ask how to use any word in Past or Present tense, and tap or hold any word to hear it & save it to your vocabulary.")
+                    Text("Chat at your \(store.targetLevel.rawValue) level, ask me to add words to your vocabulary or write in your notes, and tap any German word to hear it.")
                         .font(.subheadline)
                         .foregroundStyle(GlassTheme.textSecondary)
                         .multilineTextAlignment(.center)
@@ -191,7 +199,7 @@ struct CoachView: View {
                 .scrollDismissesKeyboard(.interactively)
             }
 
-            // Crisp Keyboard-Safe Text Box (sits cleanly above the true bottom navbar)
+            // Keyboard-safe text box above true bottom navbar
             HStack(spacing: 10) {
                 Button {
                     isInputFocused = false
@@ -255,7 +263,6 @@ struct CoachView: View {
                 if msg.isUser { Spacer(minLength: 36) }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    // Interactive German text: tap or hold ANY word!
                     InteractiveGermanText(
                         text: msg.germanText,
                         font: .subheadline,
@@ -276,7 +283,6 @@ struct CoachView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
 
-                        // Audio controls for the Coach reply
                         HStack(spacing: 8) {
                             Button {
                                 voice.speak(msg.germanText, slow: false)
@@ -324,6 +330,24 @@ struct CoachView: View {
                 if !msg.isUser { Spacer(minLength: 28) }
             }
 
+            if let tool = msg.toolSummary, !tool.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(GlassTheme.success)
+                    Text(tool)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(GlassTheme.success)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(
+                    Capsule()
+                        .fill(GlassTheme.success.opacity(0.14))
+                        .overlay(Capsule().strokeBorder(GlassTheme.success.opacity(0.32), lineWidth: 1))
+                )
+            }
+
             if let tip = msg.correctionTip, !tip.isEmpty {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "lightbulb.fill")
@@ -348,35 +372,37 @@ struct CoachView: View {
         }
     }
 
-    // MARK: - German Voice Mode (de-DE)
+    // MARK: - Live Hands-Free German Speak Mode (Responds right under the Robot Orb!)
 
     private var voiceContent: some View {
-        VStack(spacing: 18) {
-            Spacer(minLength: 8)
-
-            // Animated Friendly Coach Robot Orb
+        VStack(spacing: 14) {
+            // Compact Animated Coach Robot Orb
             ZStack {
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [GlassTheme.warmChampagne.opacity(0.45), GlassTheme.violetGlow.opacity(0.28), .clear],
+                            colors: [
+                                (voice.isSpeaking ? GlassTheme.lavenderGlow : GlassTheme.warmChampagne).opacity(0.48),
+                                GlassTheme.violetGlow.opacity(0.26),
+                                .clear
+                            ],
                             center: .center,
-                            startRadius: 15,
-                            endRadius: 110
+                            startRadius: 12,
+                            endRadius: 88
                         )
                     )
-                    .frame(width: 200, height: 200)
-                    .scaleEffect(speech.isListening ? pulseScale : 1.0)
+                    .frame(width: 164, height: 164)
+                    .scaleEffect((speech.isListening || voice.isSpeaking) ? pulseScale : 1.0)
                     .animation(
-                        speech.isListening
-                            ? .easeInOut(duration: 1.0).repeatForever(autoreverses: true)
+                        (speech.isListening || voice.isSpeaking)
+                            ? .easeInOut(duration: 0.9).repeatForever(autoreverses: true)
                             : .easeOut(duration: 0.3),
                         value: pulseScale
                     )
 
-                VStack(spacing: 6) {
+                VStack(spacing: 5) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 34, style: .continuous)
+                        RoundedRectangle(cornerRadius: 28, style: .continuous)
                             .fill(
                                 LinearGradient(
                                     colors: [.white, Color(hex: 0xD5D8FF), Color(hex: 0x7E74FF)],
@@ -384,21 +410,21 @@ struct CoachView: View {
                                     endPoint: .bottomTrailing
                                 )
                             )
-                            .frame(width: 112, height: 92)
-                            .shadow(color: GlassTheme.violetGlow.opacity(0.6), radius: 18, x: 0, y: 8)
+                            .frame(width: 96, height: 78)
+                            .shadow(color: GlassTheme.violetGlow.opacity(0.55), radius: 14, x: 0, y: 6)
 
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .fill(Color(hex: 0x10111A))
-                            .frame(width: 84, height: 54)
+                            .frame(width: 72, height: 46)
 
-                        VStack(spacing: 6) {
-                            HStack(spacing: 20) {
-                                Circle().fill(Color(hex: 0xC8FF6B)).frame(width: 10, height: 10)
-                                Circle().fill(Color(hex: 0xC8FF6B)).frame(width: 10, height: 10)
+                        VStack(spacing: 5) {
+                            HStack(spacing: 16) {
+                                Circle().fill(Color(hex: 0xC8FF6B)).frame(width: 9, height: 9)
+                                Circle().fill(Color(hex: 0xC8FF6B)).frame(width: 9, height: 9)
                             }
                             Capsule()
                                 .fill(Color(hex: 0xC8FF6B))
-                                .frame(width: speech.isListening ? 24 : 16, height: 4)
+                                .frame(width: (speech.isListening || voice.isSpeaking) ? 22 : 14, height: 3.5)
                         }
                     }
 
@@ -410,98 +436,198 @@ struct CoachView: View {
                                 endPoint: .bottom
                             )
                         )
-                        .frame(width: 58, height: 22)
+                        .frame(width: 50, height: 18)
                 }
             }
-            .onChange(of: speech.isListening) { _, listening in
-                pulseScale = listening ? 1.15 : 1.0
+            .frame(height: 150)
+            .onChange(of: speech.isListening) { _, active in
+                pulseScale = (active || voice.isSpeaking) ? 1.14 : 1.0
+            }
+            .onChange(of: voice.isSpeaking) { _, active in
+                pulseScale = (active || speech.isListening) ? 1.14 : 1.0
             }
 
-            VStack(spacing: 8) {
-                Text(speech.isListening ? "Ich höre zu... (Deutsch)" : "Sprich auf Deutsch")
-                    .font(.system(size: 23, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+            Text(
+                speech.isListening ? "Ich höre zu..." :
+                isSending ? "Coach antwortet..." :
+                voice.isSpeaking ? "Coach spricht..." :
+                "Tippe auf das Mikrofon"
+            )
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(GlassTheme.warmChampagne)
 
-                if !speech.transcript.isEmpty {
-                    InteractiveGermanText(
-                        text: speech.transcript,
-                        font: .body.weight(.medium),
-                        textColor: GlassTheme.warmChampagne
-                    ) { word in
-                        store.selectedWordForInspection = SelectedWordContext(word: word, sentence: speech.transcript)
-                    }
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassCard(cornerRadius: 18)
-                } else if let err = speech.errorMessage {
-                    Text(err)
-                        .font(.caption)
-                        .foregroundStyle(GlassTheme.warning)
-                        .multilineTextAlignment(.center)
-                } else {
-                    Text("Tap the mic and speak in German. Your words appear in text so you can send them to your Coach or tap any word.")
-                        .font(.caption)
-                        .foregroundStyle(GlassTheme.textSecondary)
-                        .multilineTextAlignment(.center)
-                }
-            }
-            .padding(.horizontal, 22)
-
-            Spacer(minLength: 10)
-
-            // ✕ Clear / 🎙 Mic / ✓ Send to Coach
-            HStack(spacing: 34) {
-                Button {
-                    speech.stopListening()
-                    speech.transcript = ""
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 54, height: 54)
-                        .background(Circle().fill(GlassTheme.cardTint))
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.20), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-
-                GlowingCircleButton(systemImage: speech.isListening ? "stop.fill" : "mic.fill", size: 70) {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    speech.toggleListening()
-                }
-
-                Button {
-                    let spoken = speech.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !spoken.isEmpty else { return }
-                    speech.stopListening()
-                    speech.transcript = ""
-                    store.coachMode = .chat
-                    sendPrompt(spoken, speakReply: true)
-                } label: {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 54, height: 54)
+            // Live Two-Way Conversation Card directly under the Robot Orb
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 12) {
+                    // 1. User's spoken German (live while speaking, or last spoken turn)
+                    let displayUserText = !speech.transcript.isEmpty ? speech.transcript : (latestUserMessage?.germanText ?? "")
+                    if !displayUserText.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("YOU")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(GlassTheme.lavenderGlow)
+                            InteractiveGermanText(
+                                text: displayUserText,
+                                font: .subheadline.weight(.medium),
+                                textColor: .white
+                            ) { word in
+                                store.selectedWordForInspection = SelectedWordContext(word: word, sentence: displayUserText)
+                            }
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
-                            Circle().fill(
-                                !speech.transcript.isEmpty
-                                    ? AnyShapeStyle(GlassTheme.ctaGradient)
-                                    : AnyShapeStyle(GlassTheme.cardTint)
-                            )
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .fill(GlassTheme.ctaGradient.opacity(0.32))
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(GlassTheme.lavenderGlow.opacity(0.35), lineWidth: 1))
                         )
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
-                        .opacity(speech.transcript.isEmpty ? 0.45 : 1.0)
+                    }
+
+                    // 2. Coach's short response right below your text
+                    if isSending {
+                        HStack(spacing: 8) {
+                            ProgressView().tint(.white).scaleEffect(0.85)
+                            Text("Coach denkt nach...")
+                                .font(.subheadline)
+                                .foregroundStyle(GlassTheme.textSecondary)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassCard(cornerRadius: 18)
+                    } else if let coach = latestCoachMessage {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("COACH (\(store.targetLevel.rawValue))")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(GlassTheme.warmChampagne)
+                                Spacer()
+                                Button {
+                                    voice.speak(coach.germanText, slow: false)
+                                } label: {
+                                    Image(systemName: "speaker.wave.2.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(GlassTheme.warmChampagne)
+                                        .frame(width: 28, height: 28)
+                                        .background(Circle().fill(GlassTheme.innerSurface))
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    voice.speak(coach.germanText, slow: true)
+                                } label: {
+                                    Image(systemName: "tortoise.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(GlassTheme.lavenderGlow)
+                                        .frame(width: 28, height: 28)
+                                        .background(Circle().fill(GlassTheme.innerSurface))
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            InteractiveGermanText(
+                                text: coach.germanText,
+                                font: .body.weight(.medium),
+                                textColor: .white
+                            ) { word in
+                                store.selectedWordForInspection = SelectedWordContext(word: word, sentence: coach.germanText)
+                            }
+
+                            if store.showEnglishTranslations, let en = coach.englishTranslation, !en.isEmpty {
+                                Text(en)
+                                    .font(.caption)
+                                    .foregroundStyle(GlassTheme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+
+                            if let tool = coach.toolSummary, !tool.isEmpty {
+                                Label(tool, systemImage: "checkmark.circle.fill")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(GlassTheme.success)
+                            }
+
+                            if let tip = coach.correctionTip, !tip.isEmpty {
+                                Label(tip, systemImage: "lightbulb.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(GlassTheme.warmChampagne)
+                            }
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassCard(cornerRadius: 18)
+                    } else if let err = speech.errorMessage {
+                        Text(err)
+                            .font(.caption)
+                            .foregroundStyle(GlassTheme.warning)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        Text("Tap the mic and speak German. Your Coach will reply automatically in voice and text right here.")
+                            .font(.caption)
+                            .foregroundStyle(GlassTheme.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 8)
+                    }
                 }
-                .disabled(speech.transcript.isEmpty)
-                .buttonStyle(.plain)
+                .padding(.horizontal, 18)
             }
-            .padding(.bottom, 20)
+
+            // Hands-free Mic Control (auto-sends when you finish speaking or tap Stop!)
+            HStack(spacing: 28) {
+                if voice.isSpeaking {
+                    Button {
+                        voice.stop()
+                    } label: {
+                        Image(systemName: "speaker.slash.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 48, height: 48)
+                            .background(Circle().fill(GlassTheme.cardTint))
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.20), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                GlowingCircleButton(systemImage: speech.isListening ? "stop.fill" : "mic.fill", size: 68) {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    if speech.isListening {
+                        finishVoiceTurnAndSend()
+                    } else {
+                        voice.stop()
+                        speech.toggleListening()
+                    }
+                }
+            }
+            .padding(.bottom, 14)
+        }
+        // Auto-send after ~1.8 seconds of silence once the user has spoken!
+        .onChange(of: speech.transcript) { _, newValue in
+            guard speech.isListening, !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            silenceTask?.cancel()
+            silenceTask = Task {
+                try? await Task.sleep(for: .seconds(1.8))
+                guard !Task.isCancelled, speech.isListening else { return }
+                await MainActor.run {
+                    finishVoiceTurnAndSend()
+                }
+            }
         }
         .onDisappear {
+            silenceTask?.cancel()
             speech.stopListening()
         }
     }
 
-    private func modePill(_ mode: CoachMode, icon: String) -> some View {
+    private func finishVoiceTurnAndSend() {
+        silenceTask?.cancel()
+        let spoken = speech.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        speech.stopListening()
+        speech.transcript = ""
+        guard !spoken.isEmpty else { return }
+        sendPrompt(spoken, speakReply: true)
+    }
+
+    private func iconModeButton(_ mode: CoachMode, icon: String, label: String) -> some View {
         let active = store.coachMode == mode
         return Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -510,15 +636,15 @@ struct CoachView: View {
                 store.coachMode = mode
             }
         } label: {
-            Label(mode.rawValue, systemImage: icon)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 6)
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(active ? .white : GlassTheme.textMuted)
+                .frame(width: 36, height: 32)
                 .background(
                     Capsule().fill(active ? AnyShapeStyle(GlassTheme.ctaGradient) : AnyShapeStyle(Color.clear))
                 )
         }
+        .accessibilityLabel(label)
         .buttonStyle(.plain)
     }
 
@@ -527,10 +653,10 @@ struct CoachView: View {
         guard !prompt.isEmpty else { return }
         inputText = ""
         isInputFocused = false
-        sendPrompt(prompt)
+        sendPrompt(prompt, speakReply: false)
     }
 
-    private func sendPrompt(_ prompt: String, speakReply: Bool = false) {
+    private func sendPrompt(_ prompt: String, speakReply: Bool) {
         let prior = store.chatMessages
         store.chatMessages.append(GermanChatMessage(isUser: true, germanText: prompt))
         isSending = true
@@ -542,17 +668,23 @@ struct CoachView: View {
                 userName: store.firstName,
                 targetLevel: store.targetLevel,
                 vocabulary: store.vocabulary,
+                notes: store.notes,
                 apiKey: store.geminiAPIKey
             )
+
+            let toolSummary = store.applyToolActions(reply.toolActions ?? [])
+
             store.chatMessages.append(
                 GermanChatMessage(
                     isUser: false,
                     germanText: reply.germanReply,
                     englishTranslation: reply.englishTranslation,
-                    correctionTip: reply.correctionTip
+                    correctionTip: reply.correctionTip,
+                    toolSummary: toolSummary
                 )
             )
             isSending = false
+
             if speakReply {
                 voice.speak(reply.germanReply, slow: store.slowVoiceDefault)
             }

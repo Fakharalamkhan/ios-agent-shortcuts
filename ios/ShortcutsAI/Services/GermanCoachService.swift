@@ -15,21 +15,44 @@ final class GermanCoachService: Sendable {
         userName: String,
         targetLevel: GermanLevel,
         vocabulary: [VocabWord],
+        notes: [PersonalNote],
         apiKey: String
     ) async -> CoachReplyPayload {
-        let vocabSample = vocabulary.prefix(12).map(\.displayGerman).joined(separator: ", ")
+        let vocabSample = vocabulary.prefix(20).map { "\($0.displayGerman) (\($0.english))" }.joined(separator: ", ")
+        let notesSample = notes.prefix(10).map { "[\($0.title)]: \($0.body.prefix(120))" }.joined(separator: " | ")
         let nameNote = userName.isEmpty ? "the learner" : userName
 
         let system = """
-        You are a warm, encouraging personal German language tutor talking to \(nameNote).
-        Learner profile: \(targetLevel.badgeText) (target level: \(targetLevel.rawValue)).
-        Learner's saved vocabulary (weave these in naturally when helpful): [\(vocabSample)].
+        You are \(nameNote)'s friendly, human-like personal German coach.
+        Level: \(targetLevel.badgeText) — speak strictly at \(targetLevel.rawValue) German difficulty.
+        STYLE RULE (CRITICAL): Keep `german_reply` SHORT and natural like a real human conversation — ONLY 1 to 2 short sentences (never long essays!). Naturally weave in words from the user's saved vocabulary whenever it fits.
+
+        User's Saved Vocabulary: [\(vocabSample)]
+        User's Personal Notes: [\(notesSample)]
+
+        TOOLS: You can READ, ADD, EDIT, or DELETE the user's Vocabulary and Personal Notes whenever they ask!
+        If the user asks to add/edit/delete a word in vocabulary or create/edit/delete a note, include one or more objects in `tool_actions`. Otherwise set `tool_actions` to [].
 
         Return ONLY a strict JSON object:
         {
-          "german_reply": "Your natural, friendly reply in German calibrated to \(targetLevel.rawValue) (2-4 clear sentences). If the user asks to see a word in a specific tense (e.g. Past/Perfekt, Present, Future), clearly demonstrate it in German.",
-          "english_translation": "Natural English translation of your german_reply.",
-          "correction_tip": null OR "Short, kind English tip correcting any German grammar/spelling mistake in the user's message (leave null if their German was fine or they wrote in English)."
+          "german_reply": "Short, warm 1-2 sentence reply in \(targetLevel.rawValue) German.",
+          "english_translation": "Short English translation.",
+          "correction_tip": null OR "Very brief 1-line grammar tip if the user made a German mistake.",
+          "tool_actions": [
+            {
+              "type": "add_vocab|edit_vocab|delete_vocab|create_note|edit_note|delete_note",
+              "german": "base German word (for vocab actions)",
+              "article": "der|die|das|empty",
+              "english": "English meaning",
+              "part_of_speech": "Noun|Verb|Adjective|Phrase",
+              "pronunciation": "phonetic guide",
+              "present_example": "Präsens sentence",
+              "past_example": "Perfekt sentence",
+              "future_example": "Futur I sentence",
+              "note_title": "title of note (for note actions)",
+              "note_body": "full text content of note (for create_note/edit_note)"
+            }
+          ]
         }
         Return ONLY valid JSON with no markdown fences.
         """
@@ -42,18 +65,57 @@ final class GermanCoachService: Sendable {
         }
         contents.append(["role": "user", "parts": [["text": userMessage]]])
 
-        if let decoded: CoachReplyPayload = await callGemini(system: system, contents: contents, temperature: 0.65, apiKey: apiKey) {
+        if let decoded: CoachReplyPayload = await callGemini(system: system, contents: contents, temperature: 0.55, apiKey: apiKey) {
             return decoded
         }
 
-        // Clean fallback if API key is missing or offline
         let keyMissing = apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return CoachReplyPayload(
-            germanReply: "Hallo \(userName.isEmpty ? "" : userName)! Wie geht es dir heute? Lass uns zusammen Deutsch für \(targetLevel.rawValue) üben.",
+            germanReply: "Hallo \(userName.isEmpty ? "" : userName)! Wie geht's dir heute?",
             englishTranslation: keyMissing
-                ? "Add your Gemini API key in Settings (⚙️) to unlock live AI German coaching, lessons, and tests."
-                : "Hello! How are you today? Let's practice German for \(targetLevel.rawValue) together.",
-            correctionTip: keyMissing ? "Tip: Open Settings (⚙️) and paste your Gemini API key." : nil
+                ? "Add your Gemini API key in Settings (⚙️) to chat with your AI German coach."
+                : "Hi! How are you today?",
+            correctionTip: keyMissing ? "Open Settings (⚙️) and paste your Gemini API key." : nil,
+            toolActions: []
+        )
+    }
+
+    // MARK: - 1b. Personal Note AI Assistant (Check, Correct, Write, Expand)
+
+    func assistWithNote(
+        title: String,
+        body: String,
+        instruction: String,
+        targetLevel: GermanLevel,
+        vocabulary: [VocabWord],
+        apiKey: String
+    ) async -> NoteAssistResult {
+        let vocabSample = vocabulary.prefix(15).map(\.displayGerman).joined(separator: ", ")
+        let system = """
+        You are a concise German writing & study assistant helping a \(targetLevel.badgeText) learner edit their personal German note.
+        Learner's saved vocabulary: [\(vocabSample)].
+        Apply the user's instruction to the note (e.g., correct German mistakes, rewrite cleanly at \(targetLevel.rawValue) level, write new text, or add examples).
+
+        Return ONLY a strict JSON object:
+        {
+          "revised_title": "Improved or kept note title",
+          "revised_body": "The full updated note text ready to save",
+          "feedback": "1-2 short sentences explaining what you checked, fixed, or added."
+        }
+        Return ONLY valid JSON.
+        """
+
+        let userText = "Note Title: \(title)\nCurrent Note:\n\(body)\n\nInstruction: \(instruction)"
+        let contents: [[String: Any]] = [["role": "user", "parts": [["text": userText]]]]
+
+        if let res: NoteAssistResult = await callGemini(system: system, contents: contents, temperature: 0.4, apiKey: apiKey) {
+            return res
+        }
+
+        return NoteAssistResult(
+            revisedTitle: title,
+            revisedBody: body,
+            feedback: "Add your Gemini API key in Settings (⚙️) to let the AI check or write inside your notes."
         )
     }
 

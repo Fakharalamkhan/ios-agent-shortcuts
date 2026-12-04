@@ -51,6 +51,8 @@ struct RootView: View {
                             CoachView()
                         case .vocabulary:
                             VocabularyView()
+                        case .notes:
+                            NotesView()
                         case .prep:
                             PrepView()
                         }

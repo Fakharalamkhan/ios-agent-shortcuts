@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// True bottom navigation bar (used inside `.safeAreaInset(edge: .bottom)` so it NEVER overlaps content or text boxes).
+/// True 4-tab bottom navigation bar (Coach, Vocab, Notes, Prep) anchored via `.safeAreaInset(edge: .bottom)`.
 struct FloatingDock: View {
     @Binding var selectedTab: MainTab
 
     private let items: [(tab: MainTab, icon: String, title: String)] = [
         (.coach, "bubble.left.and.bubble.right.fill", "Coach"),
         (.vocabulary, "book.closed.fill", "Vocab"),
-        (.prep, "graduationcap.fill", "Prep & Tests")
+        (.notes, "note.text", "Notes"),
+        (.prep, "graduationcap.fill", "Prep")
     ]
 
     var body: some View {
@@ -15,7 +16,7 @@ struct FloatingDock: View {
             Divider()
                 .overlay(Color.white.opacity(0.12))
 
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ForEach(items, id: \.tab) { item in
                     let active = selectedTab == item.tab
                     Button {
@@ -26,7 +27,7 @@ struct FloatingDock: View {
                     } label: {
                         VStack(spacing: 4) {
                             Image(systemName: item.icon)
-                                .font(.system(size: 18, weight: .semibold))
+                                .font(.system(size: 17, weight: .semibold))
                             Text(item.title)
                                 .font(.caption2.weight(active ? .bold : .medium))
                                 .lineLimit(1)
@@ -35,10 +36,10 @@ struct FloatingDock: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
                         .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            RoundedRectangle(cornerRadius: 15, style: .continuous)
                                 .fill(active ? AnyShapeStyle(GlassTheme.ctaGradient) : AnyShapeStyle(Color.clear))
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    RoundedRectangle(cornerRadius: 15, style: .continuous)
                                         .strokeBorder(active ? Color.white.opacity(0.22) : Color.clear, lineWidth: 1)
                                 )
                         )
@@ -46,7 +47,7 @@ struct FloatingDock: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
             .padding(.top, 8)
             .padding(.bottom, 6)
         }
