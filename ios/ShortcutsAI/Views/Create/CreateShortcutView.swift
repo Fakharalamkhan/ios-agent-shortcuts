@@ -3,6 +3,7 @@ import SwiftUI
 /// Guided Shortcut Builder (✏️ tab) — Create reusable shortcuts bound to Siri, Action Button, or Back Tap.
 struct CreateShortcutView: View {
     @EnvironmentObject private var store: AppStore
+    var onSaved: (() -> Void)? = nil
 
     @State private var name: String = ""
     @State private var prompt: String = ""
@@ -219,6 +220,10 @@ struct CreateShortcutView: View {
         prompt = ""
         triggerPhrase = ""
         previewPlan = nil
-        store.selectedTab = .home
+        if let onSaved {
+            onSaved()
+        } else {
+            store.selectedTab = .home
+        }
     }
 }

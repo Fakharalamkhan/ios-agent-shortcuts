@@ -26,6 +26,15 @@
 	<array>
 		<string>whatsapp</string>
 		<string>shortcuts</string>
+		<string>instagram</string>
+		<string>youtube</string>
+		<string>spotify</string>
+		<string>maps</string>
+		<string>calshow</string>
+		<string>mobilenotes</string>
+		<string>mailto</string>
+		<string>tel</string>
+		<string>facetime</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Shortcuts AI uses your microphone so you can speak commands and create voice shortcuts hands-free.</string>

@@ -94,6 +94,7 @@ enum ActionType: String, Codable, CaseIterable {
     case createReminder = "create_reminder"
     case createNote = "create_note"
     case draftMessage = "draft_message"
+    case openApp = "open_app"
     case openCameraCapture = "open_camera_capture"
     case setVolume = "set_volume"
     case setWiFi = "set_wifi"
@@ -117,6 +118,7 @@ enum ActionType: String, Codable, CaseIterable {
         case .createReminder: return "Apple Reminder"
         case .createNote: return "Quick Note"
         case .draftMessage: return "Draft Message"
+        case .openApp: return "Open App"
         case .openCameraCapture: return "Quick Camera"
         case .setVolume: return "Set Volume"
         case .setWiFi: return "Set Wi-Fi"
@@ -133,6 +135,7 @@ enum ActionType: String, Codable, CaseIterable {
         case .createReminder: return "bell.badge.fill"
         case .createNote: return "note.text"
         case .draftMessage: return "message.fill"
+        case .openApp: return "arrow.up.forward.app.fill"
         case .openCameraCapture: return "camera.fill"
         case .setVolume: return "speaker.wave.2.fill"
         case .setWiFi: return "wifi"
@@ -222,6 +225,7 @@ enum AnyCodableValue: Codable {
 
 struct ActionPlan: Codable, Equatable {
     var intentSummary: String
+    var shortcutName: String?
     var trigger: TriggerSpec
     var steps: [ActionStep]
     var requiresConfirmation: Bool
@@ -230,11 +234,25 @@ struct ActionPlan: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case intentSummary = "intent_summary"
+        case shortcutName = "shortcut_name"
         case trigger, steps
         case requiresConfirmation = "requires_confirmation"
         case privacyNotes = "privacy_notes"
         case engineLabel = "engine_label"
     }
+}
+
+struct SavedNote: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var body: String
+    var createdAt: Date = Date()
+}
+
+struct ReminderItem: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let dueDate: Date?
+    let isCompleted: Bool
 }
 
 struct SavedShortcut: Codable, Identifiable, Equatable {
@@ -297,9 +315,11 @@ struct ChatMessage: Identifiable, Equatable {
     let id: UUID = UUID()
     let isUser: Bool
     let text: String
+    var originalPrompt: String?
     var plan: ActionPlan?
     var suggestedShortcut: SuggestedShortcut?
     var suggestionSaved: Bool = false
+    var planSaved: Bool = false
     var executedStatus: String?
     let timestamp: Date = Date()
 }

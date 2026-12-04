@@ -6,6 +6,7 @@ struct VoiceView: View {
     @StateObject private var speech = SpeechService()
 
     @State private var plannedAction: ActionPlan?
+    @State private var planSaved: Bool = false
     @State private var isPlanning: Bool = false
     @State private var pulseScale: CGFloat = 1.0
 
@@ -15,43 +16,6 @@ struct VoiceView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            // Top bar matching the design reference
-            HStack {
-                Button {
-                    speech.stopListening()
-                    store.selectedTab = .home
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(GlassTheme.cardTint))
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-
-                Text("Voice Agent")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .padding(.leading, 6)
-
-                Spacer()
-
-                HStack(spacing: 5) {
-                    Image(systemName: "bolt.fill")
-                        .font(.caption)
-                        .foregroundStyle(GlassTheme.warmChampagne)
-                    Text("\(store.shortcuts.count)")
-                        .font(.caption.weight(.bold).monospacedDigit())
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(Capsule().fill(GlassTheme.cardTint))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-            }
-            .padding(.top, 8)
-
             Spacer(minLength: 4)
 
             // Animated Friendly Robot Mascot Orb (compacts smoothly when Action Card appears)
@@ -157,15 +121,19 @@ struct VoiceView: View {
                     ActionCardView(
                         plan: plan,
                         onSave: {
+                            let cleanName = plan.shortcutName
+                                ?? (plan.trigger.value.isEmpty ? String(speech.transcript.prefix(26)) : plan.trigger.value.capitalized)
                             let shortcut = SavedShortcut(
-                                name: String(speech.transcript.prefix(28)),
+                                name: cleanName,
                                 prompt: speech.transcript,
                                 trigger: plan.trigger,
                                 plan: plan,
                                 symbol: plan.steps.first?.action.symbol ?? "wand.and.stars"
                             )
                             store.addShortcut(shortcut)
-                        }
+                            planSaved = true
+                        },
+                        isSaved: planSaved
                     )
                 }
                 .frame(maxHeight: 260)
@@ -241,6 +209,7 @@ struct VoiceView: View {
         let text = speech.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         isPlanning = true
+        planSaved = false
         plannedAction = await PlannerService.shared.plan(
             prompt: text,
             mode: store.engineMode,

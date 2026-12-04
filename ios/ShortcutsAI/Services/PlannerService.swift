@@ -14,10 +14,11 @@ final class PlannerService: Sendable {
     Convert the user's natural language request into a strict JSON object with this exact schema:
     {
       "intent_summary": "short human-readable summary",
+      "shortcut_name": "Clean 2-4 word shortcut name (e.g. Turn Off Mode, Message Sami)",
       "trigger": {"type": "voice_phrase|button_double_press|action_button|back_tap|manual", "value": "string"},
       "steps": [
         {
-          "action": "create_reminder|create_note|draft_message|open_camera_capture|set_volume|set_wifi|set_bluetooth|set_brightness|set_low_power_mode|set_do_not_disturb|custom_shortcut",
+          "action": "create_reminder|create_note|draft_message|open_app|open_camera_capture|set_volume|set_wifi|set_bluetooth|set_brightness|set_low_power_mode|set_do_not_disturb|custom_shortcut",
           "parameters": {"key": "value"},
           "ios_framework": "string",
           "requires_confirmation": true or false
@@ -29,6 +30,7 @@ final class PlannerService: Sendable {
     Rules:
     - Split multi-step requests into separate steps (e.g. volume zero + wifi off + bluetooth off = 3 steps: set_volume level="0", set_wifi state="off", set_bluetooth state="off").
     - For draft_message: parameters MUST have "recipient", "body", "channel" ("imessage" or "whatsapp"), requires_confirmation = true.
+    - For open_app: parameters MUST have "app" (e.g. "whatsapp", "instagram", "youtube", "spotify", "maps", "calendar", "notes", "mail", "phone", "facetime", "settings", "shortcuts").
     - For create_reminder: parameters MUST have "title" and optional "due_in_minutes" (numeric string).
     - For create_note: parameters MUST have "body".
     - For set_volume / set_brightness: parameters MUST have "level" (0-100 string).
@@ -155,10 +157,11 @@ final class PlannerService: Sendable {
           "reply": "Your friendly, natural response to the user (1-3 sentences).",
           "plan": null OR {
             "intent_summary": "short summary",
+            "shortcut_name": "Clean 2-4 word shortcut name (e.g. Turn Off Mode, Quick Reminder)",
             "trigger": {"type": "voice_phrase|button_double_press|action_button|back_tap|manual", "value": "string"},
             "steps": [
               {
-                "action": "create_reminder|create_note|draft_message|open_camera_capture|set_volume|set_wifi|set_bluetooth|set_brightness|set_low_power_mode|set_do_not_disturb|custom_shortcut",
+                "action": "create_reminder|create_note|draft_message|open_app|open_camera_capture|set_volume|set_wifi|set_bluetooth|set_brightness|set_low_power_mode|set_do_not_disturb|custom_shortcut",
                 "parameters": {"key": "value"},
                 "ios_framework": "string",
                 "requires_confirmation": true or false
@@ -389,8 +392,24 @@ final class PlannerService: Sendable {
             )
         }
 
-        // 2. Message drafting
-        if lower.contains("message") || lower.contains("text ") || lower.contains("whatsapp") || lower.contains("tell ") {
+        // 2. Open another app directly (e.g. "open whatsapp", "open maps", "open youtube")
+        let knownApps = ["whatsapp", "instagram", "youtube", "spotify", "maps", "calendar", "mail", "facetime", "settings", "shortcuts"]
+        if lower.contains("open ") || lower.contains("launch ") {
+            if let matchedApp = knownApps.first(where: { lower.contains($0) }) {
+                steps.append(
+                    ActionStep(
+                        action: .openApp,
+                        parameters: ["app": matchedApp],
+                        iosFramework: "URL Scheme",
+                        requiresConfirmation: false
+                    )
+                )
+            }
+        }
+
+        // 3. Message drafting
+        let wantsMessage = lower.contains("message") || lower.contains("text ") || lower.contains("tell ") || (lower.contains("whatsapp") && !lower.hasPrefix("open whatsapp"))
+        if wantsMessage {
             let recipient = extractPersonName(from: prompt) ?? extractRecipientRegex(from: prompt) ?? "Contact"
             let body = extractMessageBody(from: prompt, recipient: recipient)
             steps.append(
@@ -401,7 +420,7 @@ final class PlannerService: Sendable {
                         "body": body.isEmpty ? "Hi, I'll get back to you shortly." : body,
                         "channel": lower.contains("whatsapp") ? "whatsapp" : "imessage"
                     ],
-                    iosFramework: lower.contains("whatsapp") ? "WhatsApp URL Scheme" : "MessageUI",
+                    iosFramework: lower.contains("whatsapp") ? "WhatsApp" : "MessageUI",
                     requiresConfirmation: true
                 )
             )

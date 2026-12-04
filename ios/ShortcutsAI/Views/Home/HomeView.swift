@@ -1,28 +1,20 @@
 import SwiftUI
 
-/// Home Screen — Engine pill, Settings gear, greeting, search, My Shortcuts cards, and session-only Recent Actions.
+/// Home Screen — Welcome <First Name> + 2 clean sections: My Notes and Stored Shortcuts.
 struct HomeView: View {
     @EnvironmentObject private var store: AppStore
-    @State private var searchText: String = ""
-    @State private var selectedFilter: ActionType? = nil
     @State private var showSettings: Bool = false
+    @State private var showNewNoteAlert: Bool = false
+    @State private var newNoteText: String = ""
 
-    private var filteredShortcuts: [SavedShortcut] {
-        guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return store.shortcuts }
-        return store.shortcuts.filter {
-            $0.name.localizedCaseInsensitiveContains(searchText) ||
-            $0.prompt.localizedCaseInsensitiveContains(searchText)
-        }
-    }
-
-    private var filteredRecent: [RecentAction] {
-        guard let selectedFilter else { return store.recentActions }
-        return store.recentActions.filter { $0.category == selectedFilter }
+    private var displayName: String {
+        let trimmed = store.firstName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "there" : trimmed
     }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 24) {
                 // Top bar: Engine pill + Settings gear + Avatar
                 HStack(spacing: 10) {
                     Menu {
@@ -38,7 +30,7 @@ struct HomeView: View {
                             Image(systemName: "sparkles")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(GlassTheme.lavenderGlow)
-                            Text(store.engineMode.shortLabel)
+                            Text(store.engineMode == .cloudGemini && !store.geminiAPIKey.isEmpty ? "Gemini 2.5 Flash" : store.engineMode.shortLabel)
                                 .font(.caption.weight(.semibold))
                             Image(systemName: "chevron.down")
                                 .font(.caption2)
@@ -72,57 +64,35 @@ struct HomeView: View {
                             .fill(GlassTheme.ctaGradient)
                             .overlay(Circle().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
                             .frame(width: 38, height: 38)
-                        Text(String((store.firstName.isEmpty ? "F" : store.firstName).prefix(1)).uppercased())
+                        Text(String(displayName.prefix(1)).uppercased())
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white)
                     }
                 }
                 .padding(.top, 8)
 
-                // Hero Greeting
+                // Hero Greeting: Welcome <First Name>
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Hey \(store.firstName.isEmpty ? "there" : store.firstName),")
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                    Text("Welcome,")
+                        .font(.system(size: 32, weight: .medium, design: .rounded))
+                        .foregroundStyle(GlassTheme.textSecondary)
+                    Text(displayName)
+                        .font(.system(size: 36, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text("what should I do?")
-                        .font(.system(size: 30, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.9))
                 }
 
-                // Frosted Search Bar
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(GlassTheme.textMuted)
-                    TextField(
-                        "",
-                        text: $searchText,
-                        prompt: Text("Search shortcuts...").foregroundStyle(GlassTheme.textMuted)
-                    )
-                    .foregroundStyle(.white)
-                    .tint(GlassTheme.lavenderGlow)
-                    .font(.subheadline)
-                    if !searchText.isEmpty {
-                        Button { searchText = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(GlassTheme.textMuted)
-                        }
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 13)
-                .glassCard(cornerRadius: 18)
-
-                // My Shortcuts Section
+                // Section 1 — My Notes
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("My Shortcuts")
+                        Label("My Notes", systemImage: "note.text")
                             .font(.headline)
                             .foregroundStyle(.white)
                         Spacer()
                         Button {
-                            store.selectedTab = .create
+                            newNoteText = ""
+                            showNewNoteAlert = true
                         } label: {
-                            Text("+ New")
+                            Text("+ Note")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(GlassTheme.lavenderGlow)
                                 .padding(.horizontal, 12)
@@ -136,110 +106,122 @@ struct HomeView: View {
                         .buttonStyle(.plain)
                     }
 
-                    if filteredShortcuts.isEmpty {
-                        Text("No matching shortcuts. Tap + New or Voice to create one.")
-                            .font(.caption)
-                            .foregroundStyle(GlassTheme.textSecondary)
-                            .padding(16)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .glassCard(cornerRadius: 20)
+                    if store.savedNotes.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("No notes yet")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                            Text("Tap + Note or ask the Agent to jot something down — your notes stay saved right here on your iPhone.")
+                                .font(.caption)
+                                .foregroundStyle(GlassTheme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassCard(cornerRadius: 20)
+                    } else {
+                        VStack(spacing: 10) {
+                            ForEach(store.savedNotes.prefix(6)) { note in
+                                HStack(alignment: .top, spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(note.body)
+                                            .font(.subheadline)
+                                            .foregroundStyle(.white)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                        Text(note.createdAt, style: .relative)
+                                            .font(.caption2)
+                                            .foregroundStyle(GlassTheme.textMuted)
+                                    }
+                                    Spacer()
+                                    Button {
+                                        store.pendingShareText = note.body
+                                    } label: {
+                                        Image(systemName: "square.and.arrow.up")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(GlassTheme.lavenderGlow)
+                                            .frame(width: 32, height: 32)
+                                            .background(Circle().fill(GlassTheme.innerSurface))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(14)
+                                .glassCard(cornerRadius: 18)
+                                .contextMenu {
+                                    Button {
+                                        store.pendingShareText = note.body
+                                    } label: {
+                                        Label("Send to Apple Notes", systemImage: "square.and.arrow.up")
+                                    }
+                                    Button(role: .destructive) {
+                                        store.deleteNote(note.id)
+                                    } label: {
+                                        Label("Delete Note", systemImage: "trash")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Section 2 — Stored Shortcuts
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Label("Stored Shortcuts", systemImage: "bolt.fill")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Button {
+                            store.selectedTab = .shortcuts
+                        } label: {
+                            Text("Manage")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(GlassTheme.lavenderGlow)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(
+                                    Capsule()
+                                        .fill(GlassTheme.violetGlow.opacity(0.22))
+                                        .overlay(Capsule().strokeBorder(GlassTheme.lavenderGlow.opacity(0.35), lineWidth: 1))
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    if store.shortcuts.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("No shortcuts saved yet")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                            Text("Ask the Agent to create a routine or add one in the Shortcuts & Reminders tab.")
+                                .font(.caption)
+                                .foregroundStyle(GlassTheme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassCard(cornerRadius: 20)
                     } else {
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                            ForEach(filteredShortcuts) { item in
+                            ForEach(store.shortcuts) { item in
                                 shortcutCard(item)
                             }
                         }
                     }
                 }
-
-                // Recent Actions (Knowledge Hub style container — session-only)
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("Recent Actions")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                        Spacer()
-                        Text("Session only")
-                            .font(.caption2)
-                            .foregroundStyle(GlassTheme.textMuted)
-                    }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            filterChip(title: "All", type: nil)
-                            filterChip(title: "Reminders", type: .createReminder)
-                            filterChip(title: "Messages", type: .draftMessage)
-                            filterChip(title: "Notes", type: .createNote)
-                        }
-                    }
-
-                    if filteredRecent.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Ready when you are")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                            Text("Tap any shortcut above or open Voice to run your first action. History clears when you close the app.")
-                                .font(.caption)
-                                .foregroundStyle(GlassTheme.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(GlassTheme.innerSurface)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
-                                )
-                        )
-                    } else {
-                        VStack(spacing: 10) {
-                            ForEach(filteredRecent.prefix(5)) { action in
-                                HStack(spacing: 12) {
-                                    Image(systemName: action.category.symbol)
-                                        .font(.subheadline)
-                                        .foregroundStyle(GlassTheme.warmChampagne)
-                                        .frame(width: 36, height: 36)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .fill(Color.white.opacity(0.08))
-                                        )
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(action.title)
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(.white)
-                                            .lineLimit(1)
-                                        Text(action.subtitle)
-                                            .font(.caption)
-                                            .foregroundStyle(GlassTheme.textSecondary)
-                                            .lineLimit(2)
-                                    }
-                                    Spacer()
-                                }
-                                .padding(12)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .fill(GlassTheme.innerSurface)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
-                                        )
-                                )
-                            }
-                        }
-                    }
-                }
-                .padding(16)
-                .glassCard(cornerRadius: 24)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 120)
         }
-        .scrollDismissesKeyboard(.interactively)
         .sheet(isPresented: $showSettings) {
             SettingsSheetView()
                 .environmentObject(store)
+        }
+        .alert("New Note", isPresented: $showNewNoteAlert) {
+            TextField("Write a quick note...", text: $newNoteText)
+            Button("Save") {
+                store.addNote(newNoteText)
+            }
+            Button("Cancel", role: .cancel) {}
         }
     }
 
@@ -313,31 +295,5 @@ struct HomeView: View {
                 Label("Delete Shortcut", systemImage: "trash")
             }
         }
-    }
-
-    private func filterChip(title: String, type: ActionType?) -> some View {
-        let active = selectedFilter == type
-        return Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                selectedFilter = type
-            }
-        } label: {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule()
-                        .fill(active ? AnyShapeStyle(GlassTheme.ctaGradient) : AnyShapeStyle(GlassTheme.innerSurface))
-                        .overlay(
-                            Capsule().strokeBorder(
-                                active ? Color.white.opacity(0.25) : GlassTheme.innerBorder,
-                                lineWidth: 1
-                            )
-                        )
-                )
-        }
-        .buttonStyle(.plain)
     }
 }

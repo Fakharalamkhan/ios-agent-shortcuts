@@ -36,18 +36,16 @@ struct RootView: View {
                 }
             } else {
                 ZStack(alignment: .bottom) {
-                    AmbientGlassBackground(warmCenter: store.selectedTab == .voice)
+                    AmbientGlassBackground(warmCenter: store.selectedTab == .agent && store.agentInputMode == .voice)
 
                     Group {
                         switch store.selectedTab {
                         case .home:
                             HomeView()
-                        case .voice:
-                            VoiceView()
-                        case .create:
-                            CreateShortcutView()
-                        case .chat:
-                            ChatView()
+                        case .agent:
+                            AgentView()
+                        case .shortcuts:
+                            ShortcutsRemindersView()
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -85,7 +83,8 @@ struct RootView: View {
             if UserDefaults.standard.bool(forKey: "shortcutsai.launchVoice") {
                 UserDefaults.standard.set(false, forKey: "shortcutsai.launchVoice")
                 if store.hasCompletedOnboarding {
-                    store.selectedTab = .voice
+                    store.selectedTab = .agent
+                    store.agentInputMode = .voice
                 }
             }
         }

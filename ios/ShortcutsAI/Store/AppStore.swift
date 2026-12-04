@@ -3,13 +3,16 @@ import SwiftUI
 
 enum MainTab: Int, CaseIterable {
     case home = 0
-    case voice = 1
-    case create = 2
-    case chat = 3
+    case agent = 1
+    case shortcuts = 2
 }
 
-/// On-device store. Zero account/login; shortcuts & profile stay on-device in UserDefaults.
-/// Recent actions and chat messages are session-only and clear when the app closes.
+enum AgentInputMode: String, CaseIterable {
+    case chat = "Chat"
+    case voice = "Voice"
+}
+
+/// On-device store. Zero account/login; shortcuts, notes & profile stay on-device in UserDefaults.
 @MainActor
 final class AppStore: ObservableObject {
     @Published var hasCompletedOnboarding: Bool {
@@ -36,11 +39,14 @@ final class AppStore: ObservableObject {
     @Published var shortcuts: [SavedShortcut] {
         didSet { persistShortcuts() }
     }
+    @Published var savedNotes: [SavedNote] {
+        didSet { persistNotes() }
+    }
 
-    // Session-only state (never persisted to disk or server)
+    // Session-only UI state
     @Published var selectedTab: MainTab = .home
+    @Published var agentInputMode: AgentInputMode = .chat
     @Published var recentActions: [RecentAction] = []
-    @Published var savedNotes: [String] = []
     @Published var chatMessages: [ChatMessage] = []
 
     // Active native presentation triggers
@@ -58,6 +64,7 @@ final class AppStore: ObservableObject {
         static let backendURL = "shortcutsai.backendURL"
         static let geminiAPIKey = "shortcutsai.geminiAPIKey"
         static let shortcuts = "shortcutsai.shortcuts"
+        static let notes = "shortcutsai.notes"
     }
 
     init() {
@@ -76,6 +83,13 @@ final class AppStore: ObservableObject {
         } else {
             self.shortcuts = []
         }
+
+        if let data = ud.data(forKey: Keys.notes),
+           let decoded = try? JSONDecoder().decode([SavedNote].self, from: data) {
+            self.savedNotes = decoded
+        } else {
+            self.savedNotes = []
+        }
     }
 
     func completeOnboarding(name: String, role: UserRole, trigger: TriggerType) {
@@ -89,12 +103,29 @@ final class AppStore: ObservableObject {
     }
 
     func addShortcut(_ shortcut: SavedShortcut) {
-        shortcuts.insert(shortcut, at: 0)
-        showToast("Saved \"\(shortcut.name)\"")
+        // Avoid duplicates with the same name — update in place if it exists
+        if let idx = shortcuts.firstIndex(where: { $0.name.caseInsensitiveCompare(shortcut.name) == .orderedSame }) {
+            shortcuts[idx] = shortcut
+            showToast("Updated “\(shortcut.name)”")
+        } else {
+            shortcuts.insert(shortcut, at: 0)
+            showToast("Saved “\(shortcut.name)”")
+        }
     }
 
     func deleteShortcut(_ id: UUID) {
         shortcuts.removeAll { $0.id == id }
+    }
+
+    func addNote(_ body: String) {
+        let clean = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        savedNotes.insert(SavedNote(body: clean), at: 0)
+        showToast("Note saved")
+    }
+
+    func deleteNote(_ id: UUID) {
+        savedNotes.removeAll { $0.id == id }
     }
 
     func logAction(title: String, subtitle: String, category: ActionType) {
@@ -113,7 +144,7 @@ final class AppStore: ObservableObject {
 
     func resetAllData() {
         let ud = UserDefaults.standard
-        [Keys.onboarded, Keys.firstName, Keys.role, Keys.defaultTrigger, Keys.engineMode, Keys.backendURL, Keys.geminiAPIKey, Keys.shortcuts]
+        [Keys.onboarded, Keys.firstName, Keys.role, Keys.defaultTrigger, Keys.engineMode, Keys.backendURL, Keys.geminiAPIKey, Keys.shortcuts, Keys.notes]
             .forEach { ud.removeObject(forKey: $0) }
         hasCompletedOnboarding = false
         firstName = ""
@@ -123,14 +154,22 @@ final class AppStore: ObservableObject {
         backendURL = ""
         geminiAPIKey = ""
         shortcuts = []
-        recentActions = []
         savedNotes = []
+        recentActions = []
+        chatMessages = []
         selectedTab = .home
+        agentInputMode = .chat
     }
 
     private func persistShortcuts() {
         if let encoded = try? JSONEncoder().encode(shortcuts) {
             UserDefaults.standard.set(encoded, forKey: Keys.shortcuts)
+        }
+    }
+
+    private func persistNotes() {
+        if let encoded = try? JSONEncoder().encode(savedNotes) {
+            UserDefaults.standard.set(encoded, forKey: Keys.notes)
         }
     }
 }

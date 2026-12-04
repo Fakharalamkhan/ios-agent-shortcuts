@@ -17,18 +17,9 @@ struct ChatView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Header
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Agent Chat")
-                        .font(.title2.bold())
-                        .foregroundStyle(.white)
-                    Text(store.engineMode == .cloudGemini && !store.geminiAPIKey.isEmpty ? "Gemini 2.5 Flash" : store.engineMode.shortLabel)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(GlassTheme.lavenderGlow)
-                }
-                Spacer()
-                if !store.chatMessages.isEmpty {
+            if !store.chatMessages.isEmpty {
+                HStack {
+                    Spacer()
                     Button {
                         withAnimation {
                             store.chatMessages = []
@@ -38,7 +29,7 @@ struct ChatView: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(GlassTheme.textSecondary)
                             .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
+                            .padding(.vertical, 6)
                             .background(
                                 Capsule()
                                     .fill(GlassTheme.cardTint)
@@ -47,10 +38,9 @@ struct ChatView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 4)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .padding(.bottom, 10)
 
             // Messages or clean minimal empty state
             if store.chatMessages.isEmpty {
@@ -199,15 +189,22 @@ struct ChatView: View {
                         }
                     },
                     onSave: {
+                        let cleanName = plan.shortcutName
+                            ?? msg.suggestedShortcut?.name
+                            ?? (plan.trigger.value.isEmpty ? String((msg.originalPrompt ?? plan.intentSummary).prefix(26)) : plan.trigger.value.capitalized)
                         let shortcut = SavedShortcut(
-                            name: msg.suggestedShortcut?.name ?? String(plan.intentSummary.prefix(24)),
-                            prompt: msg.suggestedShortcut?.prompt ?? msg.text,
+                            name: cleanName,
+                            prompt: msg.originalPrompt ?? msg.suggestedShortcut?.prompt ?? msg.text,
                             trigger: plan.trigger,
                             plan: plan,
                             symbol: plan.steps.first?.action.symbol ?? "wand.and.stars"
                         )
                         store.addShortcut(shortcut)
+                        if let idx = store.chatMessages.firstIndex(where: { $0.id == msg.id }) {
+                            store.chatMessages[idx].planSaved = true
+                        }
                     },
+                    isSaved: msg.planSaved,
                     statusText: msg.executedStatus
                 )
             }
@@ -323,6 +320,7 @@ struct ChatView: View {
                 ChatMessage(
                     isUser: false,
                     text: result.reply,
+                    originalPrompt: prompt,
                     plan: result.plan,
                     suggestedShortcut: result.suggestedShortcut
                 )

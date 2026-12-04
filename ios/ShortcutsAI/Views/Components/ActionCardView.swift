@@ -5,7 +5,9 @@ struct ActionCardView: View {
     let plan: ActionPlan
     var onRun: (() -> Void)? = nil
     var onSave: (() -> Void)? = nil
+    var isSaved: Bool = false
     var statusText: String? = nil
+    @EnvironmentObject private var store: AppStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -152,9 +154,10 @@ struct ActionCardView: View {
                 VStack(spacing: 8) {
                     if plan.steps.contains(where: { $0.action.isAppleShortcutsSystemAction }) {
                         Button {
-                            NativeExecutor.shared.openAppleShortcutsCreator()
+                            onSave?()
+                            NativeExecutor.shared.openAppleShortcutsCreator(for: plan, store: store)
                         } label: {
-                            Label("Open Apple Shortcuts to Add", systemImage: "square.grid.2x2.fill")
+                            Label("Save & Open Apple Shortcuts", systemImage: "square.grid.2x2.fill")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
@@ -194,7 +197,7 @@ struct ActionCardView: View {
 
                             if let onSave {
                                 Button(action: onSave) {
-                                    Label("Save", systemImage: "bookmark.fill")
+                                    Label(isSaved ? "Saved" : "Save", systemImage: isSaved ? "checkmark" : "bookmark.fill")
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(.white)
                                         .lineLimit(1)
@@ -202,10 +205,11 @@ struct ActionCardView: View {
                                         .frame(maxWidth: onRun == nil ? .infinity : nil, minHeight: 44)
                                         .background(
                                             Capsule()
-                                                .fill(Color.white.opacity(0.12))
+                                                .fill(isSaved ? AnyShapeStyle(GlassTheme.success.opacity(0.26)) : AnyShapeStyle(Color.white.opacity(0.12)))
                                                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
                                         )
                                 }
+                                .disabled(isSaved)
                                 .fixedSize(horizontal: onRun != nil, vertical: false)
                                 .buttonStyle(.plain)
                             }
@@ -232,6 +236,9 @@ struct ActionCardView: View {
             return title
         case .createNote:
             return step.parameters["body"] ?? "Quick note"
+        case .openApp:
+            let app = (step.parameters["app"] ?? "App").capitalized
+            return "Launch \(app) on your iPhone"
         case .openCameraCapture:
             return "Opens iOS Camera with explicit capture controls"
         case .setVolume:

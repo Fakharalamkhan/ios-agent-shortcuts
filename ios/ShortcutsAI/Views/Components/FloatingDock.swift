@@ -1,18 +1,17 @@
 import SwiftUI
 
-/// Floating 4-icon dark frosted-glass bottom dock matching the design reference.
+/// Floating 3-icon dark frosted-glass bottom dock (Home, Agent, Shortcuts & Reminders).
 struct FloatingDock: View {
     @Binding var selectedTab: MainTab
 
     private let items: [(tab: MainTab, icon: String, label: String)] = [
         (.home, "house.fill", "Home"),
-        (.voice, "mic.fill", "Voice"),
-        (.create, "pencil.line", "Create"),
-        (.chat, "bubble.left.and.bubble.right.fill", "Chat")
+        (.agent, "sparkles", "Agent"),
+        (.shortcuts, "checklist", "Shortcuts & Reminders")
     ]
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 14) {
             ForEach(items, id: \.tab) { item in
                 let active = selectedTab == item.tab
                 Button {
@@ -32,17 +31,17 @@ struct FloatingDock: View {
                                         endRadius: 30
                                     )
                                 )
-                                .frame(width: 48, height: 48)
+                                .frame(width: 50, height: 50)
                                 .overlay(Circle().strokeBorder(Color.white.opacity(0.45), lineWidth: 1))
                                 .shadow(color: GlassTheme.warmChampagne.opacity(0.55), radius: 12, x: 0, y: 2)
                         } else {
                             Circle()
                                 .fill(Color.white.opacity(0.06))
-                                .frame(width: 48, height: 48)
+                                .frame(width: 50, height: 50)
                         }
 
                         Image(systemName: item.icon)
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.system(size: 19, weight: .semibold))
                             .foregroundStyle(active ? GlassTheme.background : Color.white.opacity(0.78))
                     }
                 }
@@ -50,12 +49,12 @@ struct FloatingDock: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(
             ZStack {
                 Capsule().fill(.ultraThinMaterial)
-                Capsule().fill(Color(hex: 0x101120).opacity(0.84))
+                Capsule().fill(Color(hex: 0x101120).opacity(0.86))
             }
         )
         .clipShape(Capsule())
