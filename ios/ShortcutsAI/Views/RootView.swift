@@ -4,15 +4,16 @@ struct RootView: View {
     @EnvironmentObject private var store: AppStore
 
     @State private var onboardingStep: Int = 1
-    @State private var draftRole: UserRole = .worker
+    @State private var draftLevel: GermanLevel = .a2
     @State private var draftName: String = ""
-    @State private var draftTrigger: TriggerType = .voicePhrase
+    @State private var draftPace: StudyPace = .daily
+    @State private var draftApiKey: String = ""
 
     var body: some View {
         ZStack {
             if !store.hasCompletedOnboarding {
                 if onboardingStep == 1 {
-                    OnboardingRoleView(selectedRole: $draftRole) {
+                    OnboardingRoleView(selectedLevel: $draftLevel) {
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
                             onboardingStep = 2
                         }
@@ -20,8 +21,9 @@ struct RootView: View {
                 } else {
                     OnboardingSetupView(
                         firstName: $draftName,
-                        selectedTrigger: $draftTrigger,
-                        selectedRole: draftRole,
+                        selectedPace: $draftPace,
+                        apiKey: $draftApiKey,
+                        selectedLevel: draftLevel,
                         onBack: {
                             withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
                                 onboardingStep = 1
@@ -29,29 +31,35 @@ struct RootView: View {
                         },
                         onFinish: {
                             withAnimation(.easeInOut(duration: 0.3)) {
-                                store.completeOnboarding(name: draftName, role: draftRole, trigger: draftTrigger)
+                                store.completeOnboarding(
+                                    name: draftName,
+                                    level: draftLevel,
+                                    pace: draftPace,
+                                    apiKey: draftApiKey
+                                )
                             }
                         }
                     )
                 }
             } else {
-                ZStack(alignment: .bottom) {
-                    AmbientGlassBackground(warmCenter: store.selectedTab == .agent && store.agentInputMode == .voice)
+                ZStack {
+                    AmbientGlassBackground(warmCenter: store.selectedTab == .coach && store.coachMode == .voice)
 
                     Group {
                         switch store.selectedTab {
-                        case .home:
-                            HomeView()
-                        case .agent:
-                            AgentView()
-                        case .shortcuts:
-                            ShortcutsRemindersView()
+                        case .coach:
+                            CoachView()
+                        case .vocabulary:
+                            VocabularyView()
+                        case .prep:
+                            PrepView()
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-
+                }
+                // True bottom navbar: reserves safe area cleanly so ScrollViews and TextFields NEVER overlap it
+                .safeAreaInset(edge: .bottom, spacing: 0) {
                     FloatingDock(selectedTab: $store.selectedTab)
-                        .padding(.bottom, 12)
                 }
             }
 
@@ -66,7 +74,7 @@ struct RootView: View {
                         .background(
                             ZStack {
                                 Capsule().fill(.ultraThinMaterial)
-                                Capsule().fill(Color(hex: 0x141526).opacity(0.88))
+                                Capsule().fill(Color(hex: 0x141526).opacity(0.90))
                             }
                         )
                         .clipShape(Capsule())
@@ -79,30 +87,9 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .onAppear {
-            if UserDefaults.standard.bool(forKey: "shortcutsai.launchVoice") {
-                UserDefaults.standard.set(false, forKey: "shortcutsai.launchVoice")
-                if store.hasCompletedOnboarding {
-                    store.selectedTab = .agent
-                    store.agentInputMode = .voice
-                }
-            }
-        }
-        .sheet(item: $store.pendingMessageDraft) { payload in
-            MessageComposerView(payload: payload)
-                .ignoresSafeArea()
-        }
-        .sheet(isPresented: Binding(
-            get: { store.pendingShareText != nil },
-            set: { if !$0 { store.pendingShareText = nil } }
-        )) {
-            if let text = store.pendingShareText {
-                ShareSheetView(items: [text])
-            }
-        }
-        .fullScreenCover(isPresented: $store.showQuickCamera) {
-            QuickCameraView()
-                .ignoresSafeArea()
+        .sheet(item: $store.selectedWordForInspection) { wordCtx in
+            WordInspectorSheet(context: wordCtx)
+                .environmentObject(store)
         }
     }
 }

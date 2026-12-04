@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 import Speech
 
-/// Free on-device iOS speech-to-text using SFSpeechRecognizer + AVAudioEngine.
+/// Free on-device German (`de-DE`) speech-to-text using SFSpeechRecognizer + AVAudioEngine.
 /// All CoreAudio / Speech framework callbacks are strictly `nonisolated` so Swift 6
 /// never triggers a `@MainActor` runtime assertion crash on background audio threads.
 @MainActor
@@ -11,7 +11,7 @@ final class SpeechService: ObservableObject {
     @Published var transcript: String = ""
     @Published var errorMessage: String?
 
-    private let recognizer = SFSpeechRecognizer(locale: Locale.current)
+    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "de-DE")) ?? SFSpeechRecognizer(locale: Locale.current)
     private let audioEngine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
@@ -26,21 +26,22 @@ final class SpeechService: ObservableObject {
 
     func startListening() async {
         errorMessage = nil
+        GermanVoiceService.shared.stop()
 
         guard let recognizer, recognizer.isAvailable else {
-            errorMessage = "Speech recognition is currently unavailable on this device."
+            errorMessage = "German speech recognition is currently unavailable on this device."
             return
         }
 
         let authStatus = await Self.requestSpeechAuthorization()
         guard authStatus == .authorized else {
-            errorMessage = "Allow Speech Recognition in Settings to use Voice Mode."
+            errorMessage = "Allow Speech Recognition in iOS Settings to speak German."
             return
         }
 
         let micGranted = await AVAudioApplication.requestRecordPermission()
         guard micGranted else {
-            errorMessage = "Allow Microphone access in Settings to speak commands."
+            errorMessage = "Allow Microphone access in iOS Settings to speak German."
             return
         }
 
@@ -93,7 +94,7 @@ final class SpeechService: ObservableObject {
         isListening = false
     }
 
-    // MARK: - Nonisolated Audio & Speech Helpers (Safe on Background Threads)
+    // MARK: - Nonisolated Audio & Speech Helpers
 
     private nonisolated static func requestSpeechAuthorization() async -> SFSpeechRecognizerAuthorizationStatus {
         await withCheckedContinuation { continuation in

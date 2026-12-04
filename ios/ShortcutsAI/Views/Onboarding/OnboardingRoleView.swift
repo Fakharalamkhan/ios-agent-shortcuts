@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Onboarding Page 1 (01/02) — "Choose Your Smart Role" with crisp dark-glass role cards.
+/// Onboarding Page 1 (01/02) — Choose Target German Level (e.g. selecting A2 means on A1, preparing for A2).
 struct OnboardingRoleView: View {
-    @Binding var selectedRole: UserRole
+    @Binding var selectedLevel: GermanLevel
     var onNext: () -> Void
 
     var body: some View {
@@ -13,7 +13,16 @@ struct OnboardingRoleView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 20) {
                         HStack {
+                            Label(selectedLevel.badgeText, systemImage: "flag.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(GlassTheme.warmChampagne)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Capsule().fill(GlassTheme.cardTint))
+                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+
                             Spacer()
+
                             Image(systemName: "sparkles")
                                 .font(.system(size: 17, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.9))
@@ -23,16 +32,16 @@ struct OnboardingRoleView: View {
                         }
                         .padding(.top, 8)
 
-                        // Staggered 2x2 role cards with balanced spacing
+                        // Staggered 2x2 German level cards
                         HStack(alignment: .top, spacing: 12) {
                             VStack(spacing: 12) {
-                                roleCard(.student)
-                                roleCard(.freelancer)
+                                levelCard(.a1)
+                                levelCard(.b1)
                             }
                             VStack(spacing: 12) {
                                 Spacer().frame(height: 14)
-                                roleCard(.worker)
-                                roleCard(.other)
+                                levelCard(.a2)
+                                levelCard(.b2)
                             }
                         }
 
@@ -40,12 +49,12 @@ struct OnboardingRoleView: View {
                             Text("Choose Your")
                                 .font(.system(size: 34, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            Text("Smart Role")
+                            Text("German Target")
                                 .font(.system(size: 34, weight: .medium, design: .serif))
                                 .italic()
                                 .foregroundStyle(.white)
 
-                            Text("Pick your style so Shortcuts AI prepares starter automations tailored to your daily flow.")
+                            Text("Pick the level you are preparing for. Selecting A2 means you finished A1 and your AI coach will train you for A2.")
                                 .font(.subheadline)
                                 .foregroundStyle(GlassTheme.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -85,14 +94,14 @@ struct OnboardingRoleView: View {
         }
     }
 
-    private func roleCard(_ role: UserRole) -> some View {
-        let active = selectedRole == role
-        let accent = Color(hex: role.accentHex)
+    private func levelCard(_ level: GermanLevel) -> some View {
+        let active = selectedLevel == level
+        let accent = Color(hex: level.accentHex)
 
         return Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                selectedRole = role
+                selectedLevel = level
             }
         } label: {
             VStack(alignment: .leading, spacing: 10) {
@@ -105,7 +114,7 @@ struct OnboardingRoleView: View {
                                     .strokeBorder(accent.opacity(0.45), lineWidth: 1)
                             )
                             .frame(width: 46, height: 46)
-                        Image(systemName: role.symbol)
+                        Image(systemName: level.symbol)
                             .font(.system(size: 20, weight: .semibold))
                             .foregroundStyle(.white)
                     }
@@ -126,13 +135,12 @@ struct OnboardingRoleView: View {
                 Spacer(minLength: 8)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(role.rawValue)
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                    Text("Target \(level.rawValue)")
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
 
-                    Text(role.tagline)
+                    Text(level.tagline)
                         .font(.caption)
                         .foregroundStyle(GlassTheme.textSecondary)
                         .lineLimit(2)

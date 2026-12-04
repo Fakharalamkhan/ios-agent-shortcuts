@@ -1,458 +1,398 @@
 import Foundation
 
-enum UserRole: String, CaseIterable, Codable, Identifiable {
-    case student = "Student"
-    case worker = "Worker"
-    case freelancer = "Freelancer"
-    case other = "Other"
+enum GermanLevel: String, CaseIterable, Codable, Identifiable {
+    case a1 = "A1"
+    case a2 = "A2"
+    case b1 = "B1"
+    case b2 = "B2"
 
     var id: String { rawValue }
 
-    var symbol: String {
+    var currentStage: String {
         switch self {
-        case .student: return "graduationcap.fill"
-        case .worker: return "briefcase.fill"
-        case .freelancer: return "laptopcomputer"
-        case .other: return "sparkles"
+        case .a1: return "Absolute Beginner"
+        case .a2: return "Completed A1"
+        case .b1: return "Completed A2"
+        case .b2: return "Completed B1"
         }
     }
 
     var tagline: String {
         switch self {
-        case .student: return "Classes, lecture notes & study reminders"
-        case .worker: return "Meetings, quick replies & follow-ups"
-        case .freelancer: return "Client pings, invoices & work logs"
-        case .other: return "Everyday reminders, notes & messages"
+        case .a1: return "Start from basics & everyday phrases"
+        case .a2: return "On A1 now — preparing for A2 exam"
+        case .b1: return "On A2 now — building B1 fluency"
+        case .b2: return "On B1 now — mastering B2 German"
+        }
+    }
+
+    var badgeText: String {
+        switch self {
+        case .a1: return "Beginner → A1"
+        case .a2: return "A1 → Preparing A2"
+        case .b1: return "A2 → Preparing B1"
+        case .b2: return "B1 → Preparing B2"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .a1: return "leaf.fill"
+        case .a2: return "flame.fill"
+        case .b1: return "sparkles"
+        case .b2: return "crown.fill"
         }
     }
 
     var accentHex: UInt {
         switch self {
-        case .student: return 0x8F7BFF
-        case .worker: return 0xFFB86C
-        case .freelancer: return 0x64D2FF
-        case .other: return 0xFF8FB1
+        case .a1: return 0x64D2FF
+        case .a2: return 0x8F7BFF
+        case .b1: return 0xFFB86C
+        case .b2: return 0xFF8FB1
         }
     }
 }
 
-enum EngineMode: String, CaseIterable, Codable, Identifiable {
-    case onDeviceAI = "On-Device AI"
-    case cloudGemini = "Gemini Cloud"
-    case cloudClaude = "Claude Cloud"
+enum StudyPace: String, CaseIterable, Codable, Identifiable {
+    case light = "Light (15 min/day)"
+    case daily = "Daily (30 min/day)"
+    case intensive = "Intensive (60 min/day)"
 
     var id: String { rawValue }
 
-    var shortLabel: String {
+    var symbol: String {
         switch self {
-        case .onDeviceAI: return "On-Device AI"
-        case .cloudGemini: return "Gemini · Cloud"
-        case .cloudClaude: return "Claude · Cloud"
+        case .light: return "sun.min.fill"
+        case .daily: return "bolt.fill"
+        case .intensive: return "flame.fill"
         }
     }
 
-    var backendProviderParam: String {
+    var subtitle: String {
         switch self {
-        case .onDeviceAI: return "rules"
-        case .cloudGemini: return "gemini"
-        case .cloudClaude: return "claude"
+        case .light: return "5 new words + short daily chat"
+        case .daily: return "Intensive vocab + 1 grammar topic + chat"
+        case .intensive: return "Full course + grammar + daily written & listening tests"
         }
     }
 }
 
-enum TriggerType: String, CaseIterable, Codable, Identifiable {
-    case voicePhrase = "voice_phrase"
-    case actionButton = "action_button"
-    case backTap = "back_tap"
-    case buttonDoublePress = "button_double_press"
-    case manual = "manual"
+enum MainTab: Int, CaseIterable {
+    case coach = 0
+    case vocabulary = 1
+    case prep = 2
+}
+
+enum CoachMode: String, CaseIterable {
+    case chat = "Chat"
+    case voice = "Speak"
+}
+
+enum VocabFilter: String, CaseIterable, Identifiable {
+    case all = "All"
+    case nouns = "Nouns"
+    case verbs = "Verbs"
+    case phrases = "Phrases"
 
     var id: String { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .voicePhrase: return "Siri Phrase"
-        case .actionButton: return "Action Button"
-        case .backTap: return "Back Tap ×2"
-        case .buttonDoublePress: return "Double Tap"
-        case .manual: return "1-Tap"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .voicePhrase: return "mic.fill"
-        case .actionButton: return "button.horizontal.top.press.fill"
-        case .backTap: return "hand.tap.fill"
-        case .buttonDoublePress: return "hand.point.up.left.fill"
-        case .manual: return "bolt.fill"
-        }
-    }
 }
 
-enum ActionType: String, Codable, CaseIterable {
-    case createReminder = "create_reminder"
-    case createNote = "create_note"
-    case draftMessage = "draft_message"
-    case openApp = "open_app"
-    case openCameraCapture = "open_camera_capture"
-    case setVolume = "set_volume"
-    case setWiFi = "set_wifi"
-    case setBluetooth = "set_bluetooth"
-    case setBrightness = "set_brightness"
-    case setLowPowerMode = "set_low_power_mode"
-    case setDoNotDisturb = "set_do_not_disturb"
-    case customShortcut = "custom_shortcut"
-
-    var isAppleShortcutsSystemAction: Bool {
-        switch self {
-        case .setVolume, .setWiFi, .setBluetooth, .setBrightness, .setLowPowerMode, .setDoNotDisturb:
-            return true
-        default:
-            return false
-        }
-    }
-
-    var displayTitle: String {
-        switch self {
-        case .createReminder: return "Apple Reminder"
-        case .createNote: return "Quick Note"
-        case .draftMessage: return "Draft Message"
-        case .openApp: return "Open App"
-        case .openCameraCapture: return "Quick Camera"
-        case .setVolume: return "Set Volume"
-        case .setWiFi: return "Set Wi-Fi"
-        case .setBluetooth: return "Set Bluetooth"
-        case .setBrightness: return "Set Brightness"
-        case .setLowPowerMode: return "Low Power Mode"
-        case .setDoNotDisturb: return "Do Not Disturb"
-        case .customShortcut: return "Custom Workflow"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .createReminder: return "bell.badge.fill"
-        case .createNote: return "note.text"
-        case .draftMessage: return "message.fill"
-        case .openApp: return "arrow.up.forward.app.fill"
-        case .openCameraCapture: return "camera.fill"
-        case .setVolume: return "speaker.wave.2.fill"
-        case .setWiFi: return "wifi"
-        case .setBluetooth: return "dot.radiowaves.left.and.right"
-        case .setBrightness: return "sun.max.fill"
-        case .setLowPowerMode: return "battery.25percent"
-        case .setDoNotDisturb: return "moon.fill"
-        case .customShortcut: return "wand.and.stars"
-        }
-    }
-}
-
-struct TriggerSpec: Codable, Equatable {
-    var type: TriggerType = .manual
-    var value: String = ""
-}
-
-struct ActionStep: Codable, Identifiable, Equatable {
+struct VocabWord: Codable, Identifiable, Equatable {
     var id: UUID = UUID()
-    var action: ActionType
-    var parameters: [String: String]
-    var iosFramework: String
-    var requiresConfirmation: Bool
+    var german: String
+    var article: String // "der", "die", "das", or ""
+    var english: String
+    var partOfSpeech: String // "Noun", "Verb", "Adjective", "Phrase"
+    var pronunciation: String
+    var presentExample: String
+    var pastExample: String
+    var futureExample: String
+    var createdAt: Date = Date()
 
     enum CodingKeys: String, CodingKey {
-        case action, parameters
-        case iosFramework = "ios_framework"
-        case requiresConfirmation = "requires_confirmation"
+        case id, german, article, english
+        case partOfSpeech = "part_of_speech"
+        case pronunciation
+        case presentExample = "present_example"
+        case pastExample = "past_example"
+        case futureExample = "future_example"
+        case createdAt = "created_at"
     }
 
     init(
         id: UUID = UUID(),
-        action: ActionType,
-        parameters: [String: String] = [:],
-        iosFramework: String,
-        requiresConfirmation: Bool = false
+        german: String,
+        article: String = "",
+        english: String,
+        partOfSpeech: String = "Phrase",
+        pronunciation: String = "",
+        presentExample: String = "",
+        pastExample: String = "",
+        futureExample: String = "",
+        createdAt: Date = Date()
     ) {
         self.id = id
-        self.action = action
-        self.parameters = parameters
-        self.iosFramework = iosFramework
-        self.requiresConfirmation = requiresConfirmation
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = UUID()
-        self.action = try container.decode(ActionType.self, forKey: .action)
-        self.iosFramework = try container.decodeIfPresent(String.self, forKey: .iosFramework) ?? "AppIntents"
-        self.requiresConfirmation = try container.decodeIfPresent(Bool.self, forKey: .requiresConfirmation) ?? false
-
-        // Decode heterogeneous JSON parameters safely into Strings
-        if let rawDict = try? container.decode([String: AnyCodableValue].self, forKey: .parameters) {
-            self.parameters = rawDict.mapValues { $0.stringValue }
-        } else {
-            self.parameters = [:]
-        }
-    }
-}
-
-enum AnyCodableValue: Codable {
-    case string(String)
-    case int(Int)
-    case double(Double)
-    case bool(Bool)
-    case null
-
-    var stringValue: String {
-        switch self {
-        case .string(let s): return s
-        case .int(let i): return String(i)
-        case .double(let d): return String(d)
-        case .bool(let b): return b ? "true" : "false"
-        case .null: return ""
-        }
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.singleValueContainer()
-        if let s = try? c.decode(String.self) { self = .string(s) }
-        else if let i = try? c.decode(Int.self) { self = .int(i) }
-        else if let d = try? c.decode(Double.self) { self = .double(d) }
-        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
-        else { self = .null }
-    }
-}
-
-struct ActionPlan: Codable, Equatable {
-    var intentSummary: String
-    var shortcutName: String?
-    var trigger: TriggerSpec
-    var steps: [ActionStep]
-    var requiresConfirmation: Bool
-    var privacyNotes: [String]
-    var engineLabel: String?
-
-    enum CodingKeys: String, CodingKey {
-        case intentSummary = "intent_summary"
-        case shortcutName = "shortcut_name"
-        case trigger, steps
-        case requiresConfirmation = "requires_confirmation"
-        case privacyNotes = "privacy_notes"
-        case engineLabel = "engine_label"
-    }
-}
-
-struct SavedNote: Codable, Identifiable, Equatable {
-    var id: UUID = UUID()
-    var body: String
-    var createdAt: Date = Date()
-}
-
-struct ReminderItem: Identifiable, Equatable {
-    let id: String
-    let title: String
-    let dueDate: Date?
-    let isCompleted: Bool
-}
-
-struct SavedShortcut: Codable, Identifiable, Equatable {
-    var id: UUID = UUID()
-    var name: String
-    var prompt: String
-    var trigger: TriggerSpec
-    var plan: ActionPlan
-    var symbol: String
-    var createdAt: Date = Date()
-}
-
-struct RecentAction: Identifiable, Equatable {
-    let id: UUID = UUID()
-    let title: String
-    let subtitle: String
-    let category: ActionType
-    let timestamp: Date = Date()
-}
-
-struct SuggestedShortcut: Codable, Equatable {
-    var name: String
-    var prompt: String
-    var reason: String
-    var triggerType: TriggerType = .manual
-
-    enum CodingKeys: String, CodingKey {
-        case name, prompt, reason
-        case triggerType = "trigger_type"
-    }
-
-    init(name: String, prompt: String, reason: String, triggerType: TriggerType = .manual) {
-        self.name = name
-        self.prompt = prompt
-        self.reason = reason
-        self.triggerType = triggerType
+        self.german = german
+        self.article = article
+        self.english = english
+        self.partOfSpeech = partOfSpeech
+        self.pronunciation = pronunciation
+        self.presentExample = presentExample
+        self.pastExample = pastExample
+        self.futureExample = futureExample
+        self.createdAt = createdAt
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.name = try c.decode(String.self, forKey: .name)
-        self.prompt = try c.decode(String.self, forKey: .prompt)
-        self.reason = try c.decodeIfPresent(String.self, forKey: .reason) ?? ""
-        self.triggerType = (try? c.decode(TriggerType.self, forKey: .triggerType)) ?? .manual
+        self.id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
+        self.german = try c.decode(String.self, forKey: .german)
+        self.article = (try? c.decode(String.self, forKey: .article)) ?? ""
+        self.english = (try? c.decode(String.self, forKey: .english)) ?? ""
+        self.partOfSpeech = (try? c.decode(String.self, forKey: .partOfSpeech)) ?? "Word"
+        self.pronunciation = (try? c.decode(String.self, forKey: .pronunciation)) ?? ""
+        self.presentExample = (try? c.decode(String.self, forKey: .presentExample)) ?? ""
+        self.pastExample = (try? c.decode(String.self, forKey: .pastExample)) ?? ""
+        self.futureExample = (try? c.decode(String.self, forKey: .futureExample)) ?? ""
+        self.createdAt = (try? c.decode(Date.self, forKey: .createdAt)) ?? Date()
+    }
+
+    var displayGerman: String {
+        article.isEmpty ? german : "\(article) \(german)"
     }
 }
 
-struct ChatAgentReply: Codable {
-    var reply: String
-    var plan: ActionPlan?
-    var suggestedShortcut: SuggestedShortcut?
-
-    enum CodingKeys: String, CodingKey {
-        case reply, plan
-        case suggestedShortcut = "suggested_shortcut"
-    }
-}
-
-struct ChatMessage: Identifiable, Equatable {
+struct GermanChatMessage: Identifiable, Equatable {
     let id: UUID = UUID()
     let isUser: Bool
-    let text: String
-    var originalPrompt: String?
-    var plan: ActionPlan?
-    var suggestedShortcut: SuggestedShortcut?
-    var suggestionSaved: Bool = false
-    var planSaved: Bool = false
-    var executedStatus: String?
+    let germanText: String
+    var englishTranslation: String?
+    var correctionTip: String?
     let timestamp: Date = Date()
 }
 
-enum StarterShortcutsFactory {
-    static func starters(for role: UserRole) -> [SavedShortcut] {
-        switch role {
-        case .student:
+struct CoachReplyPayload: Codable {
+    var germanReply: String
+    var englishTranslation: String
+    var correctionTip: String?
+
+    enum CodingKeys: String, CodingKey {
+        case germanReply = "german_reply"
+        case englishTranslation = "english_translation"
+        case correctionTip = "correction_tip"
+    }
+}
+
+struct DailyLesson: Codable, Equatable {
+    var dateKey: String
+    var title: String
+    var focusSummary: String
+    var words: [VocabWord]
+    var practicePrompt: String
+
+    enum CodingKeys: String, CodingKey {
+        case dateKey = "date_key"
+        case title
+        case focusSummary = "focus_summary"
+        case words
+        case practicePrompt = "practice_prompt"
+    }
+
+    init(dateKey: String = "", title: String, focusSummary: String, words: [VocabWord], practicePrompt: String) {
+        self.dateKey = dateKey
+        self.title = title
+        self.focusSummary = focusSummary
+        self.words = words
+        self.practicePrompt = practicePrompt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.dateKey = (try? c.decode(String.self, forKey: .dateKey)) ?? ""
+        self.title = try c.decode(String.self, forKey: .title)
+        self.focusSummary = (try? c.decode(String.self, forKey: .focusSummary)) ?? ""
+        self.words = (try? c.decode([VocabWord].self, forKey: .words)) ?? []
+        self.practicePrompt = (try? c.decode(String.self, forKey: .practicePrompt)) ?? ""
+    }
+}
+
+struct GrammarTopic: Identifiable, Equatable {
+    let id: String
+    let level: GermanLevel
+    let title: String
+    let subtitle: String
+    let icon: String
+}
+
+struct GrammarLessonDetail: Codable, Equatable {
+    var title: String
+    var explanation: String
+    var keyRules: [String]
+    var examples: [GrammarExample]
+    var coachPrompt: String
+
+    enum CodingKeys: String, CodingKey {
+        case title, explanation
+        case keyRules = "key_rules"
+        case examples
+        case coachPrompt = "coach_prompt"
+    }
+}
+
+struct GrammarExample: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var german: String
+    var english: String
+    var note: String
+
+    enum CodingKeys: String, CodingKey {
+        case german, english, note
+    }
+
+    init(german: String, english: String, note: String = "") {
+        self.german = german
+        self.english = english
+        self.note = note
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = UUID()
+        self.german = try c.decode(String.self, forKey: .german)
+        self.english = (try? c.decode(String.self, forKey: .english)) ?? ""
+        self.note = (try? c.decode(String.self, forKey: .note)) ?? ""
+    }
+}
+
+struct WrittenTestQuestion: Codable, Identifiable, Equatable {
+    var id: Int
+    var instruction: String
+    var promptGerman: String
+    var hint: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, instruction
+        case promptGerman = "prompt_german"
+        case hint
+    }
+}
+
+struct WrittenTest: Codable, Equatable {
+    var title: String
+    var questions: [WrittenTestQuestion]
+}
+
+struct TestFeedbackItem: Codable, Identifiable, Equatable {
+    var id: Int
+    var isCorrect: Bool
+    var correction: String
+    var explanation: String
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case isCorrect = "is_correct"
+        case correction, explanation
+    }
+}
+
+struct TestGradeResult: Codable, Equatable {
+    var scorePercent: Int
+    var summary: String
+    var items: [TestFeedbackItem]
+
+    enum CodingKeys: String, CodingKey {
+        case scorePercent = "score_percent"
+        case summary, items
+    }
+}
+
+struct ListeningQuestion: Codable, Identifiable, Equatable {
+    var id: Int
+    var question: String
+    var options: [String]
+    var correctIndex: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id, question, options
+        case correctIndex = "correct_index"
+    }
+}
+
+struct ListeningTest: Codable, Equatable {
+    var title: String
+    var audioScriptGerman: String
+    var englishSummary: String
+    var questions: [ListeningQuestion]
+
+    enum CodingKeys: String, CodingKey {
+        case title
+        case audioScriptGerman = "audio_script_german"
+        case englishSummary = "english_summary"
+        case questions
+    }
+}
+
+struct SelectedWordContext: Identifiable, Equatable {
+    let id = UUID()
+    let word: String
+    let sentence: String
+}
+
+enum GermanCurriculum {
+    static func starterVocabulary(for level: GermanLevel) -> [VocabWord] {
+        switch level {
+        case .a1:
             return [
-                makeShortcut(
-                    name: "Class in 10 min",
-                    prompt: "Remind me in 10 minutes that class is starting",
-                    trigger: TriggerSpec(type: .actionButton, value: "action_button"),
-                    step: ActionStep(action: .createReminder, parameters: ["title": "Class starts in 10 min", "due_in_minutes": "10"], iosFramework: "EventKit (EKReminder)"),
-                    symbol: "bell.badge.fill"
-                ),
-                makeShortcut(
-                    name: "Save Lecture Note",
-                    prompt: "Write this in my notes: Key lecture takeaway",
-                    trigger: TriggerSpec(type: .backTap, value: "double_back_tap"),
-                    step: ActionStep(action: .createNote, parameters: ["body": "Lecture takeaway — tap to edit"], iosFramework: "In-App Notes + Share Sheet"),
-                    symbol: "note.text"
-                ),
-                makeShortcut(
-                    name: "Tell Group I'm Late",
-                    prompt: "Message Study Group: Running 10 min late, start without me",
-                    trigger: TriggerSpec(type: .voicePhrase, value: "running late"),
-                    step: ActionStep(action: .draftMessage, parameters: ["recipient": "Study Group", "body": "Running 10 min late, start without me!"], iosFramework: "MessageUI", requiresConfirmation: true),
-                    symbol: "message.fill"
-                ),
-                makeShortcut(
-                    name: "Quick Board Snap",
-                    prompt: "Open quick camera capture",
-                    trigger: TriggerSpec(type: .manual, value: ""),
-                    step: ActionStep(action: .openCameraCapture, parameters: ["mode": "quick_capture", "explicit_ui": "true"], iosFramework: "AVFoundation", requiresConfirmation: true),
-                    symbol: "camera.fill"
-                )
+                VocabWord(german: "lernen", article: "", english: "to learn", partOfSpeech: "Verb", pronunciation: "LEHR-nen", presentExample: "Ich lerne jeden Tag Deutsch.", pastExample: "Gestern habe ich zehn Wörter gelernt.", futureExample: "Morgen werde ich weiter lernen."),
+                VocabWord(german: "Tag", article: "der", english: "day", partOfSpeech: "Noun", pronunciation: "tahk", presentExample: "Heute ist ein schöner Tag.", pastExample: "Der Tag war sehr lang.", futureExample: "Morgen wird ein guter Tag sein.")
             ]
-        case .worker:
+        case .a2:
             return [
-                makeShortcut(
-                    name: "Running Late Reply",
-                    prompt: "Draft a message saying I'll be there in 15 minutes",
-                    trigger: TriggerSpec(type: .voicePhrase, value: "running late"),
-                    step: ActionStep(action: .draftMessage, parameters: ["recipient": "Contact", "body": "Running 15 minutes behind — I'll be there shortly."], iosFramework: "MessageUI", requiresConfirmation: true),
-                    symbol: "message.fill"
-                ),
-                makeShortcut(
-                    name: "Meeting Reminder",
-                    prompt: "Remind me in 15 minutes to join the team sync",
-                    trigger: TriggerSpec(type: .actionButton, value: "action_button"),
-                    step: ActionStep(action: .createReminder, parameters: ["title": "Join team sync", "due_in_minutes": "15"], iosFramework: "EventKit (EKReminder)"),
-                    symbol: "calendar.badge.clock"
-                ),
-                makeShortcut(
-                    name: "Quick Meeting Note",
-                    prompt: "Write this in my notes: Action items from meeting",
-                    trigger: TriggerSpec(type: .backTap, value: "double_back_tap"),
-                    step: ActionStep(action: .createNote, parameters: ["body": "Meeting action items"], iosFramework: "In-App Notes + Share Sheet"),
-                    symbol: "doc.text.fill"
-                )
+                VocabWord(german: "Termin", article: "der", english: "appointment", partOfSpeech: "Noun", pronunciation: "tehr-MEEN", presentExample: "Ich habe heute einen Termin beim Arzt.", pastExample: "Gestern habe ich meinen Termin verschoben.", futureExample: "Nächste Woche werde ich einen neuen Termin machen."),
+                VocabWord(german: "verstehen", article: "", english: "to understand", partOfSpeech: "Verb", pronunciation: "fehr-SHTEH-en", presentExample: "Ich verstehe die Frage gut.", pastExample: "Ich habe den Text sofort verstanden.", futureExample: "Bald werde ich alles besser verstehen."),
+                VocabWord(german: "einkaufen", article: "", english: "to go shopping", partOfSpeech: "Verb", pronunciation: "EYN-kow-fen", presentExample: "Ich kaufe am Abend im Supermarkt ein.", pastExample: "Gestern habe ich Brot und Obst eingekauft.", futureExample: "Am Samstag werde ich für die Woche einkaufen.")
             ]
-        case .freelancer:
+        case .b1, .b2:
             return [
-                makeShortcut(
-                    name: "Client Follow-Up",
-                    prompt: "Message Client: Just checking in on the proposal",
-                    trigger: TriggerSpec(type: .voicePhrase, value: "client ping"),
-                    step: ActionStep(action: .draftMessage, parameters: ["recipient": "Client", "body": "Hi! Just checking in on the latest update."], iosFramework: "MessageUI", requiresConfirmation: true),
-                    symbol: "paperplane.fill"
-                ),
-                makeShortcut(
-                    name: "Invoice Reminder",
-                    prompt: "Remind me in 60 minutes to send the invoice",
-                    trigger: TriggerSpec(type: .actionButton, value: "action_button"),
-                    step: ActionStep(action: .createReminder, parameters: ["title": "Send client invoice", "due_in_minutes": "60"], iosFramework: "EventKit (EKReminder)"),
-                    symbol: "eurosign.circle.fill"
-                ),
-                makeShortcut(
-                    name: "Log Work Note",
-                    prompt: "Write this in my notes: Logged 2 hours on project",
-                    trigger: TriggerSpec(type: .backTap, value: "double_back_tap"),
-                    step: ActionStep(action: .createNote, parameters: ["body": "Work log entry"], iosFramework: "In-App Notes + Share Sheet"),
-                    symbol: "clock.badge.checkmark"
-                )
-            ]
-        case .other:
-            return [
-                makeShortcut(
-                    name: "Quick Note",
-                    prompt: "Write this in my notes: Quick thought",
-                    trigger: TriggerSpec(type: .backTap, value: "double_back_tap"),
-                    step: ActionStep(action: .createNote, parameters: ["body": "Quick thought"], iosFramework: "In-App Notes + Share Sheet"),
-                    symbol: "note.text"
-                ),
-                makeShortcut(
-                    name: "Remind Me Later",
-                    prompt: "Remind me in 30 minutes",
-                    trigger: TriggerSpec(type: .actionButton, value: "action_button"),
-                    step: ActionStep(action: .createReminder, parameters: ["title": "Quick reminder", "due_in_minutes": "30"], iosFramework: "EventKit (EKReminder)"),
-                    symbol: "bell.fill"
-                ),
-                makeShortcut(
-                    name: "Quick Camera",
-                    prompt: "Open quick camera capture",
-                    trigger: TriggerSpec(type: .voicePhrase, value: "quick snap"),
-                    step: ActionStep(action: .openCameraCapture, parameters: ["mode": "quick_capture", "explicit_ui": "true"], iosFramework: "AVFoundation", requiresConfirmation: true),
-                    symbol: "camera.fill"
-                )
+                VocabWord(german: "Erfahrung", article: "die", english: "experience", partOfSpeech: "Noun", pronunciation: "ehr-FAH-roong", presentExample: "Ich sammle wichtige Erfahrung in meinem Beruf.", pastExample: "Ich habe letztes Jahr viel Erfahrung gesammelt.", futureExample: "In diesem Projekt werde ich neue Erfahrung machen."),
+                VocabWord(german: "entscheiden", article: "", english: "to decide", partOfSpeech: "Verb", pronunciation: "ent-SHY-den", presentExample: "Wir entscheiden heute über den Plan.", pastExample: "Ich habe mich für den Intensivkurs entschieden.", futureExample: "Morgen werde ich mich endgültig entscheiden.")
             ]
         }
     }
 
-    private static func makeShortcut(
-        name: String,
-        prompt: String,
-        trigger: TriggerSpec,
-        step: ActionStep,
-        symbol: String
-    ) -> SavedShortcut {
-        SavedShortcut(
-            name: name,
-            prompt: prompt,
-            trigger: trigger,
-            plan: ActionPlan(
-                intentSummary: name,
-                trigger: trigger,
-                steps: [step],
-                requiresConfirmation: step.requiresConfirmation,
-                privacyNotes: [],
-                engineLabel: "On-Device"
-            ),
-            symbol: symbol
-        )
+    static func grammarTopics(for level: GermanLevel) -> [GrammarTopic] {
+        switch level {
+        case .a1:
+            return [
+                GrammarTopic(id: "a1-verb-pos", level: .a1, title: "Verb Position (V2)", subtitle: "Main clause word order & questions", icon: "arrow.left.arrow.right"),
+                GrammarTopic(id: "a1-articles", level: .a1, title: "der / die / das & ein", subtitle: "Gender & Nominative vs. Accusative", icon: "tag.fill"),
+                GrammarTopic(id: "a1-present", level: .a1, title: "Präsens (Present Tense)", subtitle: "Regular & irregular verb endings", icon: "clock.fill"),
+                GrammarTopic(id: "a1-modal", level: .a1, title: "Modal Verbs (können, möchten)", subtitle: "Polite requests & abilities", icon: "bubble.left.fill")
+            ]
+        case .a2:
+            return [
+                GrammarTopic(id: "a2-perfekt", level: .a2, title: "Perfekt (Past Tense)", subtitle: "haben / sein + Partizip II in daily speech", icon: "clock.arrow.circlepath"),
+                GrammarTopic(id: "a2-nebensatz", level: .a2, title: "Nebensätze (weil, dass, wenn)", subtitle: "Subordinate clauses & verb at the end", icon: "link"),
+                GrammarTopic(id: "a2-dativ", level: .a2, title: "Dativ vs. Akkusativ", subtitle: "Objects, pronouns & prepositions", icon: "arrow.triangle.branch"),
+                GrammarTopic(id: "a2-trennbar", level: .a2, title: "Trennbare Verben", subtitle: "Separable verbs like einkaufen & anrufen", icon: "scissors"),
+                GrammarTopic(id: "a2-wechsel", level: .a2, title: "Wechselpräpositionen", subtitle: "in, auf, an — Wohin (Akk) vs. Wo (Dat)", icon: "map.fill"),
+                GrammarTopic(id: "a2-reflexiv", level: .a2, title: "Reflexive Verben", subtitle: "sich freuen, sich treffen, sich erinnern", icon: "person.2.fill")
+            ]
+        case .b1:
+            return [
+                GrammarTopic(id: "b1-praeteritum", level: .b1, title: "Präteritum & Plusquamperfekt", subtitle: "Narrative past & sequencing events", icon: "book.fill"),
+                GrammarTopic(id: "b1-konjunktiv2", level: .b1, title: "Konjunktiv II (würde, hätte)", subtitle: "Polite requests, wishes & hypotheticals", icon: "sparkles"),
+                GrammarTopic(id: "b1-passiv", level: .b1, title: "Passiv (werden + Partizip II)", subtitle: "Process passive in present & past", icon: "gearshape.2.fill"),
+                GrammarTopic(id: "b1-relativ", level: .b1, title: "Relativsätze", subtitle: "Describing people & things precisely", icon: "quote.opening")
+            ]
+        case .b2:
+            return [
+                GrammarTopic(id: "b2-konnektoren", level: .b2, title: "Zweiteilige Konnektoren", subtitle: "sowohl...als auch, weder...noch, je...desto", icon: "point.topleft.down.curvedto.point.bottomright.up"),
+                GrammarTopic(id: "b2-nominal", level: .b2, title: "Nominalisierung", subtitle: "Formal & professional German style", icon: "doc.text.fill"),
+                GrammarTopic(id: "b2-passiv-ersatz", level: .b2, title: "Passiversatzformen", subtitle: "sich lassen, -bar, sein + zu + Infinitiv", icon: "slider.horizontal.3"),
+                GrammarTopic(id: "b2-subjektiv", level: .b2, title: "Subjektive Modalverben", subtitle: "Expressing certainty & assumptions", icon: "brain.head.profile")
+            ]
+        }
     }
 }

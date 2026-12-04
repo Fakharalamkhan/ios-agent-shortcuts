@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// Onboarding Page 2 (02/02) — First Name, Preferred Trigger & On-Device Privacy Promise.
+/// Onboarding Page 2 (02/02) — Name, Daily Study Pace & Optional Gemini API Key.
 struct OnboardingSetupView: View {
     @Binding var firstName: String
-    @Binding var selectedTrigger: TriggerType
-    var selectedRole: UserRole
+    @Binding var selectedPace: StudyPace
+    @Binding var apiKey: String
+    var selectedLevel: GermanLevel
     var onBack: () -> Void
     var onFinish: () -> Void
-
-    private let triggerChoices: [TriggerType] = [.voicePhrase, .actionButton, .backTap]
 
     var body: some View {
         ZStack {
@@ -30,7 +29,7 @@ struct OnboardingSetupView: View {
 
                             Spacer()
 
-                            Label(selectedRole.rawValue, systemImage: selectedRole.symbol)
+                            Label(selectedLevel.badgeText, systemImage: selectedLevel.symbol)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 12)
@@ -41,20 +40,20 @@ struct OnboardingSetupView: View {
                         .padding(.top, 8)
 
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Make It")
+                            Text("Your Personal")
                                 .font(.system(size: 32, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            Text("Effortless")
+                            Text("German Plan")
                                 .font(.system(size: 32, weight: .medium, design: .serif))
                                 .italic()
                                 .foregroundStyle(.white)
-                            Text("No account or login needed. Everything stays on your iPhone.")
+                            Text("Your vocabulary, progress, and Gemini key stay privately on your iPhone.")
                                 .font(.subheadline)
                                 .foregroundStyle(GlassTheme.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
 
-                        // Name input
+                        // First Name input
                         VStack(alignment: .leading, spacing: 8) {
                             Text("YOUR FIRST NAME")
                                 .font(.caption2.weight(.semibold))
@@ -70,21 +69,28 @@ struct OnboardingSetupView: View {
                             .tint(GlassTheme.lavenderGlow)
                             .submitLabel(.done)
                             .padding(15)
-                            .glassCard(cornerRadius: 18)
+                            .background(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .fill(GlassTheme.inputWell)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                            .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
+                                    )
+                            )
                         }
 
-                        // Preferred quick trigger
+                        // Study Pace picker
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("HOW DO YOU WANT TO FIRE SHORTCUTS?")
+                            Text("DAILY STUDY PACE")
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(GlassTheme.textMuted)
 
-                            ForEach(triggerChoices) { trigger in
-                                let active = selectedTrigger == trigger
+                            ForEach(StudyPace.allCases) { pace in
+                                let active = selectedPace == pace
                                 Button {
                                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                     withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                                        selectedTrigger = trigger
+                                        selectedPace = pace
                                     }
                                 } label: {
                                     HStack(spacing: 12) {
@@ -99,16 +105,16 @@ struct OnboardingSetupView: View {
                                                         )
                                                 )
                                                 .frame(width: 40, height: 40)
-                                            Image(systemName: trigger.symbol)
+                                            Image(systemName: pace.symbol)
                                                 .font(.system(size: 17, weight: .semibold))
                                                 .foregroundStyle(active ? GlassTheme.warmChampagne : .white)
                                         }
 
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(trigger.displayName)
+                                            Text(pace.rawValue)
                                                 .font(.subheadline.weight(.semibold))
                                                 .foregroundStyle(.white)
-                                            Text(triggerSubtitle(trigger))
+                                            Text(pace.subtitle)
                                                 .font(.caption)
                                                 .foregroundStyle(GlassTheme.textSecondary)
                                                 .fixedSize(horizontal: false, vertical: true)
@@ -133,60 +139,33 @@ struct OnboardingSetupView: View {
                             }
                         }
 
-                        if selectedTrigger == .backTap || selectedTrigger == .actionButton {
-                            HStack(spacing: 10) {
-                                Image(systemName: "info.circle.fill")
-                                    .foregroundStyle(GlassTheme.warmChampagne)
-                                Text(selectedTrigger == .backTap
-                                     ? "iOS requires enabling Back Tap once in Settings → Accessibility → Touch → Back Tap → Double Tap → Ask Shortcuts AI."
-                                     : "iOS requires assigning Action Button once in Settings → Action Button → Shortcut → Ask Shortcuts AI.")
-                                    .font(.caption2)
-                                    .foregroundStyle(GlassTheme.textSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 4)
-                                Button("Settings") {
-                                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                                        UIApplication.shared.open(url)
-                                    }
-                                }
+                        // Optional Gemini API Key
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("GEMINI API KEY (OPTIONAL — CAN ADD IN SETTINGS)")
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(Capsule().fill(GlassTheme.ctaGradient))
-                                .buttonStyle(.plain)
-                            }
-                            .padding(12)
+                                .foregroundStyle(GlassTheme.textMuted)
+
+                            SecureField(
+                                "",
+                                text: $apiKey,
+                                prompt: Text("Paste Gemini API key...").foregroundStyle(GlassTheme.textMuted)
+                            )
+                            .font(.subheadline)
+                            .foregroundStyle(.white)
+                            .tint(GlassTheme.lavenderGlow)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.done)
+                            .padding(15)
                             .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(GlassTheme.cardTint)
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .fill(GlassTheme.inputWell)
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            .strokeBorder(GlassTheme.warmChampagne.opacity(0.35), lineWidth: 1)
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                            .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
                                     )
                             )
                         }
-
-                        // Privacy badge
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: "lock.shield.fill")
-                                .foregroundStyle(GlassTheme.lavenderGlow)
-                                .padding(.top, 2)
-                            Text("On-Device AI runs locally by default. Optional Gemini/Claude cloud mode only activates when you pick it.")
-                                .font(.caption)
-                                .foregroundStyle(GlassTheme.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(GlassTheme.cardTint)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .strokeBorder(GlassTheme.innerBorder, lineWidth: 1)
-                                )
-                        )
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 16)
@@ -217,15 +196,6 @@ struct OnboardingSetupView: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
             }
-        }
-    }
-
-    private func triggerSubtitle(_ trigger: TriggerType) -> String {
-        switch trigger {
-        case .voicePhrase: return "Say \"Hey Siri, Ask Shortcuts AI\""
-        case .actionButton: return "Press iPhone Action Button to launch Voice"
-        case .backTap: return "Double-tap back of iPhone (Accessibility)"
-        default: return "Tap directly from Home or Widgets"
         }
     }
 }

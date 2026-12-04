@@ -1,18 +1,7 @@
 import Foundation
 import SwiftUI
 
-enum MainTab: Int, CaseIterable {
-    case home = 0
-    case agent = 1
-    case shortcuts = 2
-}
-
-enum AgentInputMode: String, CaseIterable {
-    case chat = "Chat"
-    case voice = "Voice"
-}
-
-/// On-device store. Zero account/login; shortcuts, notes & profile stay on-device in UserDefaults.
+/// Local on-device store for your German learning profile, saved vocabulary, daily lesson cache, and chat session.
 @MainActor
 final class AppStore: ObservableObject {
     @Published var hasCompletedOnboarding: Bool {
@@ -21,121 +10,130 @@ final class AppStore: ObservableObject {
     @Published var firstName: String {
         didSet { UserDefaults.standard.set(firstName, forKey: Keys.firstName) }
     }
-    @Published var role: UserRole {
-        didSet { UserDefaults.standard.set(role.rawValue, forKey: Keys.role) }
+    @Published var targetLevel: GermanLevel {
+        didSet { UserDefaults.standard.set(targetLevel.rawValue, forKey: Keys.targetLevel) }
     }
-    @Published var defaultTrigger: TriggerType {
-        didSet { UserDefaults.standard.set(defaultTrigger.rawValue, forKey: Keys.defaultTrigger) }
-    }
-    @Published var engineMode: EngineMode {
-        didSet { UserDefaults.standard.set(engineMode.rawValue, forKey: Keys.engineMode) }
-    }
-    @Published var backendURL: String {
-        didSet { UserDefaults.standard.set(backendURL, forKey: Keys.backendURL) }
+    @Published var studyPace: StudyPace {
+        didSet { UserDefaults.standard.set(studyPace.rawValue, forKey: Keys.studyPace) }
     }
     @Published var geminiAPIKey: String {
         didSet { UserDefaults.standard.set(geminiAPIKey, forKey: Keys.geminiAPIKey) }
     }
-    @Published var shortcuts: [SavedShortcut] {
-        didSet { persistShortcuts() }
+    @Published var slowVoiceDefault: Bool {
+        didSet { UserDefaults.standard.set(slowVoiceDefault, forKey: Keys.slowVoice) }
     }
-    @Published var savedNotes: [SavedNote] {
-        didSet { persistNotes() }
+    @Published var showEnglishTranslations: Bool {
+        didSet { UserDefaults.standard.set(showEnglishTranslations, forKey: Keys.showTranslations) }
+    }
+    @Published var vocabulary: [VocabWord] {
+        didSet { persistVocabulary() }
+    }
+    @Published var completedGrammarIds: Set<String> {
+        didSet { UserDefaults.standard.set(Array(completedGrammarIds), forKey: Keys.completedGrammar) }
+    }
+    @Published var dailyLesson: DailyLesson? {
+        didSet { persistDailyLesson() }
     }
 
-    // Session-only UI state
-    @Published var selectedTab: MainTab = .home
-    @Published var agentInputMode: AgentInputMode = .chat
-    @Published var recentActions: [RecentAction] = []
-    @Published var chatMessages: [ChatMessage] = []
-
-    // Active native presentation triggers
-    @Published var pendingMessageDraft: MessageDraftPayload?
-    @Published var pendingShareText: String?
-    @Published var showQuickCamera: Bool = false
-    @Published var toastMessage: String?
+    // Active UI navigation & session state
+    @Published var selectedTab: MainTab = .coach
+    @Published var coachMode: CoachMode = .chat
+    @Published var chatMessages: [GermanChatMessage] = []
+    @Published var pendingCoachPrompt: String? = nil
+    @Published var selectedWordForInspection: SelectedWordContext? = nil
+    @Published var toastMessage: String? = nil
 
     private enum Keys {
-        static let onboarded = "shortcutsai.onboarded"
-        static let firstName = "shortcutsai.firstName"
-        static let role = "shortcutsai.role"
-        static let defaultTrigger = "shortcutsai.defaultTrigger"
-        static let engineMode = "shortcutsai.engineMode"
-        static let backendURL = "shortcutsai.backendURL"
-        static let geminiAPIKey = "shortcutsai.geminiAPIKey"
-        static let shortcuts = "shortcutsai.shortcuts"
-        static let notes = "shortcutsai.notes"
+        static let onboarded = "german.onboarded"
+        static let firstName = "german.firstName"
+        static let targetLevel = "german.targetLevel"
+        static let studyPace = "german.studyPace"
+        static let geminiAPIKey = "german.geminiAPIKey"
+        static let legacyGeminiKey = "shortcutsai.geminiAPIKey"
+        static let slowVoice = "german.slowVoice"
+        static let showTranslations = "german.showTranslations"
+        static let vocabulary = "german.vocabulary"
+        static let completedGrammar = "german.completedGrammar"
+        static let dailyLesson = "german.dailyLesson"
     }
 
     init() {
         let ud = UserDefaults.standard
         self.hasCompletedOnboarding = ud.bool(forKey: Keys.onboarded)
         self.firstName = ud.string(forKey: Keys.firstName) ?? ""
-        self.role = UserRole(rawValue: ud.string(forKey: Keys.role) ?? "") ?? .worker
-        self.defaultTrigger = TriggerType(rawValue: ud.string(forKey: Keys.defaultTrigger) ?? "") ?? .voicePhrase
-        self.engineMode = EngineMode(rawValue: ud.string(forKey: Keys.engineMode) ?? "") ?? .onDeviceAI
-        self.backendURL = ud.string(forKey: Keys.backendURL) ?? ""
-        self.geminiAPIKey = ud.string(forKey: Keys.geminiAPIKey) ?? ""
+        self.targetLevel = GermanLevel(rawValue: ud.string(forKey: Keys.targetLevel) ?? "") ?? .a2
+        self.studyPace = StudyPace(rawValue: ud.string(forKey: Keys.studyPace) ?? "") ?? .daily
+        // Carry over any Gemini API key the user already pasted in an earlier build
+        let savedKey = ud.string(forKey: Keys.geminiAPIKey) ?? ud.string(forKey: Keys.legacyGeminiKey) ?? ""
+        self.geminiAPIKey = savedKey
+        self.slowVoiceDefault = ud.bool(forKey: Keys.slowVoice)
+        self.showEnglishTranslations = ud.object(forKey: Keys.showTranslations) == nil ? true : ud.bool(forKey: Keys.showTranslations)
 
-        if let data = ud.data(forKey: Keys.shortcuts),
-           let decoded = try? JSONDecoder().decode([SavedShortcut].self, from: data) {
-            self.shortcuts = decoded
+        if let data = ud.data(forKey: Keys.vocabulary),
+           let decoded = try? JSONDecoder().decode([VocabWord].self, from: data) {
+            self.vocabulary = decoded
         } else {
-            self.shortcuts = []
+            self.vocabulary = []
         }
 
-        if let data = ud.data(forKey: Keys.notes),
-           let decoded = try? JSONDecoder().decode([SavedNote].self, from: data) {
-            self.savedNotes = decoded
+        self.completedGrammarIds = Set(ud.stringArray(forKey: Keys.completedGrammar) ?? [])
+
+        if let data = ud.data(forKey: Keys.dailyLesson),
+           let decoded = try? JSONDecoder().decode(DailyLesson.self, from: data) {
+            self.dailyLesson = decoded
         } else {
-            self.savedNotes = []
+            self.dailyLesson = nil
         }
     }
 
-    func completeOnboarding(name: String, role: UserRole, trigger: TriggerType) {
+    func completeOnboarding(name: String, level: GermanLevel, pace: StudyPace, apiKey: String) {
         self.firstName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.role = role
-        self.defaultTrigger = trigger
-        if self.shortcuts.isEmpty {
-            self.shortcuts = StarterShortcutsFactory.starters(for: role)
+        self.targetLevel = level
+        self.studyPace = pace
+        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedKey.isEmpty {
+            self.geminiAPIKey = trimmedKey
+        }
+        if self.vocabulary.isEmpty {
+            self.vocabulary = GermanCurriculum.starterVocabulary(for: level)
         }
         self.hasCompletedOnboarding = true
     }
 
-    func addShortcut(_ shortcut: SavedShortcut) {
-        // Avoid duplicates with the same name — update in place if it exists
-        if let idx = shortcuts.firstIndex(where: { $0.name.caseInsensitiveCompare(shortcut.name) == .orderedSame }) {
-            shortcuts[idx] = shortcut
-            showToast("Updated “\(shortcut.name)”")
+    func saveWord(_ word: VocabWord) {
+        let clean = word.german.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        if let idx = vocabulary.firstIndex(where: { $0.german.caseInsensitiveCompare(clean) == .orderedSame }) {
+            vocabulary[idx] = word
+            showToast("Updated “\(word.displayGerman)”")
         } else {
-            shortcuts.insert(shortcut, at: 0)
-            showToast("Saved “\(shortcut.name)”")
+            vocabulary.insert(word, at: 0)
+            showToast("Added “\(word.displayGerman)” to Vocabulary")
         }
     }
 
-    func deleteShortcut(_ id: UUID) {
-        shortcuts.removeAll { $0.id == id }
+    func deleteWord(_ id: UUID) {
+        vocabulary.removeAll { $0.id == id }
     }
 
-    func addNote(_ body: String) {
-        let clean = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return }
-        savedNotes.insert(SavedNote(body: clean), at: 0)
-        showToast("Note saved")
+    func toggleGrammarCompleted(_ id: String) {
+        if completedGrammarIds.contains(id) {
+            completedGrammarIds.remove(id)
+        } else {
+            completedGrammarIds.insert(id)
+        }
     }
 
-    func deleteNote(_ id: UUID) {
-        savedNotes.removeAll { $0.id == id }
-    }
-
-    func logAction(title: String, subtitle: String, category: ActionType) {
-        recentActions.insert(RecentAction(title: title, subtitle: subtitle, category: category), at: 0)
+    func jumpToCoach(withPrompt prompt: String) {
+        selectedTab = .coach
+        coachMode = .chat
+        pendingCoachPrompt = prompt
     }
 
     func showToast(_ message: String) {
         toastMessage = message
         Task {
-            try? await Task.sleep(for: .seconds(2.8))
+            try? await Task.sleep(for: .seconds(2.6))
             if toastMessage == message {
                 toastMessage = nil
             }
@@ -144,39 +142,33 @@ final class AppStore: ObservableObject {
 
     func resetAllData() {
         let ud = UserDefaults.standard
-        [Keys.onboarded, Keys.firstName, Keys.role, Keys.defaultTrigger, Keys.engineMode, Keys.backendURL, Keys.geminiAPIKey, Keys.shortcuts, Keys.notes]
+        [Keys.onboarded, Keys.firstName, Keys.targetLevel, Keys.studyPace, Keys.slowVoice, Keys.showTranslations, Keys.vocabulary, Keys.completedGrammar, Keys.dailyLesson]
             .forEach { ud.removeObject(forKey: $0) }
         hasCompletedOnboarding = false
         firstName = ""
-        role = .worker
-        defaultTrigger = .voicePhrase
-        engineMode = .onDeviceAI
-        backendURL = ""
-        geminiAPIKey = ""
-        shortcuts = []
-        savedNotes = []
-        recentActions = []
+        targetLevel = .a2
+        studyPace = .daily
+        slowVoiceDefault = false
+        showEnglishTranslations = true
+        vocabulary = []
+        completedGrammarIds = []
+        dailyLesson = nil
         chatMessages = []
-        selectedTab = .home
-        agentInputMode = .chat
+        selectedTab = .coach
+        coachMode = .chat
     }
 
-    private func persistShortcuts() {
-        if let encoded = try? JSONEncoder().encode(shortcuts) {
-            UserDefaults.standard.set(encoded, forKey: Keys.shortcuts)
+    private func persistVocabulary() {
+        if let data = try? JSONEncoder().encode(vocabulary) {
+            UserDefaults.standard.set(data, forKey: Keys.vocabulary)
         }
     }
 
-    private func persistNotes() {
-        if let encoded = try? JSONEncoder().encode(savedNotes) {
-            UserDefaults.standard.set(encoded, forKey: Keys.notes)
+    private func persistDailyLesson() {
+        if let dailyLesson, let data = try? JSONEncoder().encode(dailyLesson) {
+            UserDefaults.standard.set(data, forKey: Keys.dailyLesson)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Keys.dailyLesson)
         }
     }
-}
-
-struct MessageDraftPayload: Identifiable {
-    let id = UUID()
-    let recipientName: String
-    let phoneNumber: String?
-    let body: String
 }
