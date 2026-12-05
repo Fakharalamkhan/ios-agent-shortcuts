@@ -49,7 +49,7 @@ final class GermanVoiceService: NSObject, ObservableObject {
         let ud = UserDefaults.standard
         let apiKey = (ud.string(forKey: "german.geminiAPIKey") ?? ud.string(forKey: "shortcutsai.geminiAPIKey") ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let useNeural = ud.object(forKey: "german.useNeuralVoice") == nil ? true : ud.bool(forKey: "german.useNeuralVoice")
+        let useNeural = ud.bool(forKey: "german.useNeuralVoice")
         let voiceName = ud.string(forKey: "german.coachVoiceName") ?? CoachVoiceOption.aoede.rawValue
 
         if useNeural && !apiKey.isEmpty {
@@ -129,11 +129,37 @@ final class GermanVoiceService: NSObject, ObservableObject {
         synthesizer.speak(utterance)
     }
 
-    /// Picks Apple's highest-quality installed German voice (Premium -> Enhanced -> Default).
+    /// All installed Apple German (`de-*`) voices, sorted highest quality first (Premium -> Enhanced -> Standard).
+    func availableGermanVoices() -> [AVSpeechSynthesisVoice] {
+        AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.lowercased().hasPrefix("de") }
+            .sorted { a, b in
+                if a.quality.rawValue != b.quality.rawValue {
+                    return a.quality.rawValue > b.quality.rawValue
+                }
+                if a.language != b.language {
+                    return a.language == "de-DE"
+                }
+                return a.name < b.name
+            }
+    }
+
+    static func qualityLabel(for quality: AVSpeechSynthesisVoiceQuality) -> String {
+        switch quality {
+        case .premium: return "Premium"
+        case .enhanced: return "Enhanced"
+        default: return "Standard"
+        }
+    }
+
+    /// Picks the user's selected Apple German voice, or auto-selects highest quality (Premium -> Enhanced -> Default).
     private func bestAppleGermanVoice() -> AVSpeechSynthesisVoice? {
-        let germanVoices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.lowercased().hasPrefix("de") }
-        if let premium = germanVoices.first(where: { $0.quality == .premium }) { return premium }
-        if let enhanced = germanVoices.first(where: { $0.quality == .enhanced }) { return enhanced }
+        let savedId = UserDefaults.standard.string(forKey: "german.selectedAppleVoiceId") ?? ""
+        if !savedId.isEmpty, let chosen = AVSpeechSynthesisVoice(identifier: savedId) {
+            return chosen
+        }
+        let germanVoices = availableGermanVoices()
+        if let top = germanVoices.first { return top }
         return AVSpeechSynthesisVoice(language: "de-DE")
     }
 

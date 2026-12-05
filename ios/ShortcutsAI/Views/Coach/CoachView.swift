@@ -11,6 +11,7 @@ struct CoachView: View {
     @State private var isSending: Bool = false
     @State private var showSettings: Bool = false
     @State private var showChatHistory: Bool = false
+    @State private var showMistakes: Bool = false
     @State private var pulseScale: CGFloat = 1.0
     @State private var silenceTask: Task<Void, Never>? = nil
     @FocusState private var isInputFocused: Bool
@@ -74,12 +75,36 @@ struct CoachView: View {
                 )
 
                 Button {
+                    showMistakes = true
+                } label: {
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "exclamationmark.bubble.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(store.mistakes.isEmpty ? .white : GlassTheme.warmChampagne)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(GlassTheme.cardTint))
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                        if !store.mistakes.isEmpty {
+                            Text("\(min(store.mistakes.count, 99))")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(GlassTheme.warmChampagne))
+                                .offset(x: 4, y: -3)
+                        }
+                    }
+                }
+                .accessibilityLabel("My Mistakes")
+                .buttonStyle(.plain)
+
+                Button {
                     withAnimation { store.startNewChat() }
                 } label: {
                     Image(systemName: "square.and.pencil")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 34, height: 34)
                         .background(Circle().fill(GlassTheme.cardTint))
                         .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                 }
@@ -92,7 +117,7 @@ struct CoachView: View {
                     Image(systemName: "gearshape.fill")
                         .font(.system(size: 14))
                         .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 34, height: 34)
                         .background(Circle().fill(GlassTheme.cardTint))
                         .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                 }
@@ -115,6 +140,9 @@ struct CoachView: View {
         }
         .sheet(isPresented: $showChatHistory) {
             savedChatsSheet
+        }
+        .sheet(isPresented: $showMistakes) {
+            mistakesSheet
         }
         .onChange(of: store.pendingCoachPrompt) { _, newPrompt in
             if let prompt = newPrompt, !prompt.isEmpty {
@@ -174,27 +202,68 @@ struct CoachView: View {
             }
 
             if store.chatMessages.isEmpty {
-                Spacer()
-                VStack(spacing: 12) {
-                    ZStack {
-                        Circle()
-                            .fill(GlassTheme.violetGlow.opacity(0.24))
-                            .frame(width: 68, height: 68)
-                            .overlay(Circle().strokeBorder(GlassTheme.lavenderGlow.opacity(0.35), lineWidth: 1))
-                        Image(systemName: "text.bubble.fill")
-                            .font(.system(size: 28, weight: .semibold))
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 16) {
+                        Spacer(minLength: 16)
+                        ZStack {
+                            Circle()
+                                .fill(GlassTheme.violetGlow.opacity(0.24))
+                                .frame(width: 64, height: 64)
+                                .overlay(Circle().strokeBorder(GlassTheme.lavenderGlow.opacity(0.35), lineWidth: 1))
+                            Image(systemName: "text.bubble.fill")
+                                .font(.system(size: 26, weight: .semibold))
+                                .foregroundStyle(.white)
+                        }
+                        Text("Sprich oder schreib auf Deutsch")
+                            .font(.title3.weight(.bold))
                             .foregroundStyle(.white)
+                        Text("Chat at \(store.targetLevel.rawValue) level, or pick a real-life German roleplay mission below. Tap any word for meaning & voice.")
+                            .font(.caption)
+                            .foregroundStyle(GlassTheme.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
+
+                        // 1-Tap Roleplay Missions
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("ROLEPLAY MISSIONS")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(GlassTheme.warmChampagne)
+                                .padding(.horizontal, 18)
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 10) {
+                                    ForEach(GermanCurriculum.roleplayScenarios) { scenario in
+                                        Button {
+                                            sendPrompt(scenario.prompt, speakReply: false)
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 6) {
+                                                Image(systemName: scenario.icon)
+                                                    .font(.subheadline)
+                                                    .foregroundStyle(GlassTheme.lavenderGlow)
+                                                Text(scenario.germanTitle)
+                                                    .font(.subheadline.weight(.semibold))
+                                                    .foregroundStyle(.white)
+                                                    .lineLimit(1)
+                                                Text(scenario.subtitle)
+                                                    .font(.caption2)
+                                                    .foregroundStyle(GlassTheme.textSecondary)
+                                                    .lineLimit(2)
+                                                    .multilineTextAlignment(.leading)
+                                            }
+                                            .padding(13)
+                                            .frame(width: 156, alignment: .leading)
+                                            .glassCard(cornerRadius: 18)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.horizontal, 18)
+                            }
+                        }
+                        .padding(.top, 4)
                     }
-                    Text("Sprich oder schreib auf Deutsch")
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(.white)
-                    Text("Chat at your \(store.targetLevel.rawValue) level, ask me to add words to your vocabulary or write in your notes, and tap any German word to hear it.")
-                        .font(.subheadline)
-                        .foregroundStyle(GlassTheme.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 28)
+                    .padding(.bottom, 12)
                 }
-                Spacer()
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(showsIndicators: false) {
@@ -756,6 +825,116 @@ struct CoachView: View {
         .preferredColorScheme(.dark)
     }
 
+    private var mistakesSheet: some View {
+        NavigationStack {
+            ZStack {
+                AmbientGlassBackground()
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 12) {
+                        if store.mistakes.isEmpty {
+                            VStack(spacing: 10) {
+                                Image(systemName: "checkmark.seal.fill")
+                                    .font(.largeTitle)
+                                    .foregroundStyle(GlassTheme.success)
+                                Text("No mistakes logged yet")
+                                    .font(.headline)
+                                    .foregroundStyle(.white)
+                                Text("Whenever your Coach corrects a German sentence while you chat or speak, it is saved here automatically so you can review and drill it.")
+                                    .font(.caption)
+                                    .foregroundStyle(GlassTheme.textSecondary)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .padding(24)
+                            .frame(maxWidth: .infinity)
+                            .glassCard(cornerRadius: 20)
+                        } else {
+                            ForEach(store.mistakes) { item in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack(alignment: .top, spacing: 6) {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.caption)
+                                            .foregroundStyle(GlassTheme.warning)
+                                        Text(item.saidGerman)
+                                            .font(.caption)
+                                            .foregroundStyle(GlassTheme.textSecondary)
+                                            .strikethrough(true, color: GlassTheme.warning.opacity(0.7))
+                                    }
+
+                                    HStack(alignment: .top, spacing: 6) {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.caption)
+                                            .foregroundStyle(GlassTheme.success)
+                                        Text(item.betterGerman)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.white)
+                                    }
+
+                                    if !item.reason.isEmpty {
+                                        Text(item.reason)
+                                            .font(.caption2)
+                                            .foregroundStyle(GlassTheme.warmChampagne)
+                                    }
+
+                                    HStack(spacing: 8) {
+                                        Button {
+                                            voice.speak(item.betterGerman, slow: store.slowVoiceDefault)
+                                        } label: {
+                                            Label("Listen", systemImage: "speaker.wave.2.fill")
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(GlassTheme.warmChampagne)
+                                                .padding(.horizontal, 10)
+                                                .padding(.vertical, 6)
+                                                .background(Capsule().fill(GlassTheme.innerSurface))
+                                        }
+                                        .buttonStyle(.plain)
+
+                                        Button {
+                                            showMistakes = false
+                                            sendPrompt("Kannst du mit mir diesen Satz üben: „\(item.betterGerman)“?", speakReply: false)
+                                        } label: {
+                                            Label("Drill with Coach", systemImage: "sparkles")
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(.white)
+                                                .padding(.horizontal, 10)
+                                                .padding(.vertical, 6)
+                                                .background(Capsule().fill(GlassTheme.ctaGradient))
+                                        }
+                                        .buttonStyle(.plain)
+
+                                        Spacer()
+
+                                        Button {
+                                            withAnimation { store.deleteMistake(item.id) }
+                                        } label: {
+                                            Image(systemName: "trash")
+                                                .font(.caption)
+                                                .foregroundStyle(GlassTheme.textMuted)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(14)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .glassCard(cornerRadius: 18)
+                            }
+                        }
+                    }
+                    .padding(18)
+                }
+            }
+            .navigationTitle("My Mistake Log")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { showMistakes = false }
+                }
+            }
+        }
+        .tint(GlassTheme.lavenderGlow)
+        .preferredColorScheme(.dark)
+    }
+
     private func sendCurrentInput() {
         let prompt = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { return }
@@ -781,6 +960,15 @@ struct CoachView: View {
             )
 
             let toolSummary = store.applyToolActions(reply.toolActions ?? [])
+
+            if let corrected = reply.correctedSentence?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !corrected.isEmpty {
+                store.logMistake(
+                    said: prompt,
+                    better: corrected,
+                    reason: reply.correctionTip ?? ""
+                )
+            }
 
             store.chatMessages.append(
                 GermanChatMessage(

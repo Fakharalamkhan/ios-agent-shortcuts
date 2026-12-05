@@ -28,6 +28,18 @@ final class AppStore: ObservableObject {
     @Published var coachVoiceName: String {
         didSet { UserDefaults.standard.set(coachVoiceName, forKey: Keys.coachVoiceName) }
     }
+    @Published var selectedAppleVoiceId: String {
+        didSet { UserDefaults.standard.set(selectedAppleVoiceId, forKey: Keys.selectedAppleVoiceId) }
+    }
+    @Published var dailyReminderEnabled: Bool {
+        didSet { UserDefaults.standard.set(dailyReminderEnabled, forKey: Keys.dailyReminderEnabled) }
+    }
+    @Published var reminderHour: Int {
+        didSet { UserDefaults.standard.set(reminderHour, forKey: Keys.reminderHour) }
+    }
+    @Published var reminderMinute: Int {
+        didSet { UserDefaults.standard.set(reminderMinute, forKey: Keys.reminderMinute) }
+    }
     @Published var showEnglishTranslations: Bool {
         didSet { UserDefaults.standard.set(showEnglishTranslations, forKey: Keys.showTranslations) }
     }
@@ -36,6 +48,9 @@ final class AppStore: ObservableObject {
     }
     @Published var notes: [PersonalNote] {
         didSet { persistNotes() }
+    }
+    @Published var mistakes: [MistakeItem] {
+        didSet { persistMistakes() }
     }
     @Published var completedGrammarIds: Set<String> {
         didSet { UserDefaults.standard.set(Array(completedGrammarIds), forKey: Keys.completedGrammar) }
@@ -85,12 +100,18 @@ final class AppStore: ObservableObject {
         static let slowVoice = "german.slowVoice"
         static let useNeuralVoice = "german.useNeuralVoice"
         static let coachVoiceName = "german.coachVoiceName"
+        static let selectedAppleVoiceId = "german.selectedAppleVoiceId"
+        static let dailyReminderEnabled = "german.dailyReminderEnabled"
+        static let reminderHour = "german.reminderHour"
+        static let reminderMinute = "german.reminderMinute"
         static let showTranslations = "german.showTranslations"
         static let vocabulary = "german.vocabulary"
         static let notes = "german.notes"
+        static let mistakes = "german.mistakes"
         static let completedGrammar = "german.completedGrammar"
         static let dailyLesson = "german.dailyLesson"
         static let chatSessions = "german.chatSessions"
+        static let migratedVoiceDefaultV20 = "german.migratedVoiceDefaultV20"
     }
 
     init() {
@@ -103,8 +124,17 @@ final class AppStore: ObservableObject {
         let savedKey = ud.string(forKey: Keys.geminiAPIKey) ?? ud.string(forKey: Keys.legacyGeminiKey) ?? ""
         self.geminiAPIKey = savedKey
         self.slowVoiceDefault = ud.bool(forKey: Keys.slowVoice)
-        self.useNeuralVoice = ud.object(forKey: Keys.useNeuralVoice) == nil ? true : ud.bool(forKey: Keys.useNeuralVoice)
+        // One-time migration for Build #20: switch default to Apple Premium/Enhanced voice (unlimited, 0ms, avoids Gemini TTS 429)
+        if !ud.bool(forKey: Keys.migratedVoiceDefaultV20) {
+            ud.set(false, forKey: Keys.useNeuralVoice)
+            ud.set(true, forKey: Keys.migratedVoiceDefaultV20)
+        }
+        self.useNeuralVoice = ud.bool(forKey: Keys.useNeuralVoice)
         self.coachVoiceName = ud.string(forKey: Keys.coachVoiceName) ?? CoachVoiceOption.aoede.rawValue
+        self.selectedAppleVoiceId = ud.string(forKey: Keys.selectedAppleVoiceId) ?? ""
+        self.dailyReminderEnabled = ud.bool(forKey: Keys.dailyReminderEnabled)
+        self.reminderHour = ud.object(forKey: Keys.reminderHour) == nil ? 19 : ud.integer(forKey: Keys.reminderHour)
+        self.reminderMinute = ud.integer(forKey: Keys.reminderMinute)
         self.showEnglishTranslations = ud.object(forKey: Keys.showTranslations) == nil ? true : ud.bool(forKey: Keys.showTranslations)
 
         if let data = ud.data(forKey: Keys.vocabulary),
@@ -119,6 +149,13 @@ final class AppStore: ObservableObject {
             self.notes = decoded
         } else {
             self.notes = []
+        }
+
+        if let data = ud.data(forKey: Keys.mistakes),
+           let decoded = try? JSONDecoder().decode([MistakeItem].self, from: data) {
+            self.mistakes = decoded
+        } else {
+            self.mistakes = []
         }
 
         self.completedGrammarIds = Set(ud.stringArray(forKey: Keys.completedGrammar) ?? [])
@@ -209,6 +246,22 @@ final class AppStore: ObservableObject {
 
     func deleteNote(_ id: UUID) {
         notes.removeAll { $0.id == id }
+    }
+
+    func logMistake(said: String, better: String, reason: String) {
+        let cleanSaid = said.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanBetter = better.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanSaid.isEmpty, !cleanBetter.isEmpty,
+              cleanSaid.caseInsensitiveCompare(cleanBetter) != .orderedSame else { return }
+        if mistakes.first?.saidGerman.caseInsensitiveCompare(cleanSaid) == .orderedSame { return }
+        mistakes.insert(MistakeItem(saidGerman: cleanSaid, betterGerman: cleanBetter, reason: reason), at: 0)
+        if mistakes.count > 60 {
+            mistakes = Array(mistakes.prefix(60))
+        }
+    }
+
+    func deleteMistake(_ id: UUID) {
+        mistakes.removeAll { $0.id == id }
     }
 
     /// Executes structured tool actions returned by the Gemini Coach (add/edit/delete Vocabulary & Notes).
@@ -330,6 +383,12 @@ final class AppStore: ObservableObject {
     private func persistNotes() {
         if let data = try? JSONEncoder().encode(notes) {
             UserDefaults.standard.set(data, forKey: Keys.notes)
+        }
+    }
+
+    private func persistMistakes() {
+        if let data = try? JSONEncoder().encode(mistakes) {
+            UserDefaults.standard.set(data, forKey: Keys.mistakes)
         }
     }
 

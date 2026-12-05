@@ -1,8 +1,9 @@
 import SwiftUI
 
 enum PrepSection: String, CaseIterable, Identifiable {
-    case daily = "Daily Lesson"
+    case daily = "Daily"
     case grammar = "Grammar"
+    case write = "Write"
     case tests = "Tests"
 
     var id: String { rawValue }
@@ -33,6 +34,20 @@ struct PrepView: View {
     @State private var listeningChoices: [Int: Int] = [:]
     @State private var listeningSubmitted: Bool = false
     @State private var isLoadingListening: Bool = false
+
+    // Daily Writing Practice state
+    @State private var writingTask: WritingTask? = nil
+    @State private var writingText: String = ""
+    @State private var writingGrade: WritingGradeResult? = nil
+    @State private var isLoadingWriting: Bool = false
+    @State private var isGradingWriting: Bool = false
+
+    // Vocab-to-Sentence Drill state
+    @State private var drillWords: [String] = []
+    @State private var drillTense: String = "Perfekt (Past)"
+    @State private var drillInput: String = ""
+    @State private var drillResult: SentenceDrillResult? = nil
+    @State private var isCheckingDrill: Bool = false
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -82,6 +97,8 @@ struct PrepView: View {
                     dailyLessonSection
                 case .grammar:
                     grammarSection
+                case .write:
+                    writingPracticeSection
                 case .tests:
                     testsSection
                 }
@@ -459,6 +476,327 @@ struct PrepView: View {
         .preferredColorScheme(.dark)
     }
 
+    // MARK: - 2b. Daily Writing Practice & Vocab-to-Sentence Drill
+
+    private var writingPracticeSection: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            // Card 1: Goethe / telc Daily Writing Prompt
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Label("Daily Writing (\(store.targetLevel.rawValue))", systemImage: "square.and.pencil")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Button {
+                        Task { await loadWritingTask() }
+                    } label: {
+                        Text(writingTask == nil ? "Get Prompt" : "New Prompt")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(GlassTheme.ctaGradient))
+                    }
+                    .disabled(isLoadingWriting)
+                    .buttonStyle(.plain)
+                }
+
+                if isLoadingWriting {
+                    HStack(spacing: 8) {
+                        ProgressView().tint(.white)
+                        Text("Creating \(store.targetLevel.rawValue) Goethe/telc writing prompt...")
+                            .font(.caption)
+                            .foregroundStyle(GlassTheme.textSecondary)
+                    }
+                } else if let task = writingTask {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(task.title)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(GlassTheme.warmChampagne)
+                        Text(task.scenario)
+                            .font(.caption)
+                            .foregroundStyle(.white)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        ForEach(task.bulletPoints, id: \.self) { point in
+                            HStack(alignment: .top, spacing: 6) {
+                                Text("•").foregroundStyle(GlassTheme.lavenderGlow)
+                                Text(point)
+                                    .font(.caption)
+                                    .foregroundStyle(GlassTheme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(GlassTheme.innerSurface)
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(GlassTheme.innerBorder, lineWidth: 1))
+                    )
+
+                    let wordCount = writingText.split { $0.isWhitespace || $0.isNewline }.count
+                    HStack {
+                        Text("YOUR GERMAN RESPONSE")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(GlassTheme.textMuted)
+                        Spacer()
+                        Text("\(wordCount) / ~\(task.targetWordCount) words")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(wordCount >= task.targetWordCount ? GlassTheme.success : GlassTheme.warmChampagne)
+                    }
+
+                    ZStack(alignment: .topLeading) {
+                        if writingText.isEmpty {
+                            Text("Schreib hier deine Antwort auf Deutsch...")
+                                .font(.subheadline)
+                                .foregroundStyle(GlassTheme.textMuted)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 16)
+                                .allowsHitTesting(false)
+                        }
+                        TextEditor(text: $writingText)
+                            .scrollContentBackground(.hidden)
+                            .foregroundStyle(.white)
+                            .tint(GlassTheme.lavenderGlow)
+                            .font(.subheadline)
+                            .frame(minHeight: 130)
+                            .padding(8)
+                    }
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(GlassTheme.inputWell)
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(GlassTheme.innerBorder, lineWidth: 1))
+                    )
+
+                    Button {
+                        Task { await submitWriting() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isGradingWriting { ProgressView().tint(.white) }
+                            Text(isGradingWriting ? "Checking German..." : "Check & Grade My Writing")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .background(Capsule().fill(GlassTheme.ctaGradient))
+                        .opacity(writingText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+                    }
+                    .disabled(writingText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isGradingWriting)
+                    .buttonStyle(.plain)
+
+                    if let grade = writingGrade {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text("Score: \(grade.scorePercent)%")
+                                    .font(.headline)
+                                    .foregroundStyle(grade.scorePercent >= 70 ? GlassTheme.success : GlassTheme.warmChampagne)
+                                Spacer()
+                                Text("Est. \(grade.cefrEstimate)")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background(Capsule().fill(GlassTheme.violetGlow.opacity(0.45)))
+                            }
+
+                            Text(grade.summary)
+                                .font(.caption)
+                                .foregroundStyle(.white)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            if !grade.corrections.isEmpty {
+                                ForEach(grade.corrections) { c in
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(c.original)
+                                            .font(.caption2)
+                                            .foregroundStyle(GlassTheme.warning)
+                                            .strikethrough(true, color: GlassTheme.warning.opacity(0.7))
+                                        Text(c.corrected)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(GlassTheme.success)
+                                        if !c.reason.isEmpty {
+                                            Text(c.reason)
+                                                .font(.caption2)
+                                                .foregroundStyle(GlassTheme.textSecondary)
+                                        }
+                                    }
+                                    .padding(10)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(RoundedRectangle(cornerRadius: 12).fill(GlassTheme.innerSurface))
+                                }
+                            }
+
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text("NATURAL MODEL VERSION")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(GlassTheme.lavenderGlow)
+                                    Spacer()
+                                    Button {
+                                        voice.speak(grade.correctedText, slow: store.slowVoiceDefault)
+                                    } label: {
+                                        Image(systemName: "speaker.wave.2.fill")
+                                            .font(.caption)
+                                            .foregroundStyle(GlassTheme.warmChampagne)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                Text(grade.correctedText)
+                                    .font(.caption)
+                                    .foregroundStyle(.white)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(GlassTheme.innerSurface))
+
+                            Button {
+                                store.saveNote(PersonalNote(
+                                    title: task.title,
+                                    body: grade.correctedText,
+                                    tag: .journal
+                                ))
+                                store.showToast("Saved corrected draft to Notes ✓")
+                            } label: {
+                                Label("Save Corrected Draft to Notes", systemImage: "note.text.badge.plus")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity, minHeight: 40)
+                                    .background(
+                                        Capsule()
+                                            .fill(GlassTheme.cardTint)
+                                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(GlassTheme.violetGlow.opacity(0.14))
+                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(GlassTheme.lavenderGlow.opacity(0.35), lineWidth: 1))
+                        )
+                    }
+                } else {
+                    Text("Practice 3-minute Goethe/telc-style German writing with CEFR estimation and sentence-by-sentence corrections.")
+                        .font(.caption)
+                        .foregroundStyle(GlassTheme.textSecondary)
+                }
+            }
+            .padding(16)
+            .glassCard(cornerRadius: 22)
+
+            // Card 2: Vocab-to-Sentence Drill
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Label("Vocab-to-Sentence Drill", systemImage: "bolt.fill")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Button {
+                        pickNewDrill()
+                    } label: {
+                        Text(drillWords.isEmpty ? "Start Drill" : "Shuffle")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(GlassTheme.ctaGradient))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if drillWords.isEmpty {
+                    Text("Builds active recall: write 1 German sentence combining 2 words from your saved Vocabulary in Präsens or Perfekt.")
+                        .font(.caption)
+                        .foregroundStyle(GlassTheme.textSecondary)
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("USE THESE WORDS IN \(drillTense.uppercased())")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(GlassTheme.warmChampagne)
+
+                        HStack(spacing: 8) {
+                            ForEach(drillWords, id: \.self) { w in
+                                Text(w)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Capsule().fill(GlassTheme.violetGlow.opacity(0.38)))
+                            }
+                        }
+                    }
+
+                    TextField(
+                        "",
+                        text: $drillInput,
+                        prompt: Text("Write 1 German sentence using both words...").foregroundStyle(GlassTheme.textMuted),
+                        axis: .vertical
+                    )
+                    .lineLimit(1...3)
+                    .foregroundStyle(.white)
+                    .tint(GlassTheme.lavenderGlow)
+                    .font(.subheadline)
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(GlassTheme.inputWell)
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(GlassTheme.innerBorder, lineWidth: 1))
+                    )
+
+                    Button {
+                        Task { await checkDrill() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isCheckingDrill { ProgressView().tint(.white) }
+                            Text(isCheckingDrill ? "Checking..." : "Check My Sentence")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Capsule().fill(GlassTheme.ctaGradient))
+                        .opacity(drillInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+                    }
+                    .disabled(drillInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isCheckingDrill)
+                    .buttonStyle(.plain)
+
+                    if let res = drillResult {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(res.isCorrect ? "Super Satz! ✓" : "Fast! Try this version:", systemImage: res.isCorrect ? "checkmark.circle.fill" : "lightbulb.fill")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(res.isCorrect ? GlassTheme.success : GlassTheme.warmChampagne)
+                            HStack {
+                                Text(res.correctedSentence)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                Spacer()
+                                Button {
+                                    voice.speak(res.correctedSentence, slow: store.slowVoiceDefault)
+                                } label: {
+                                    Image(systemName: "speaker.wave.2.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(GlassTheme.warmChampagne)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            Text(res.feedback)
+                                .font(.caption2)
+                                .foregroundStyle(GlassTheme.textSecondary)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(GlassTheme.innerSurface))
+                    }
+                }
+            }
+            .padding(16)
+            .glassCard(cornerRadius: 22)
+        }
+    }
+
     // MARK: - 3. Written & Listening Tests
 
     private var testsSection: some View {
@@ -824,5 +1162,60 @@ struct PrepView: View {
             apiKey: store.geminiAPIKey
         )
         isLoadingListening = false
+    }
+
+    private func loadWritingTask() async {
+        isLoadingWriting = true
+        writingGrade = nil
+        writingText = ""
+        writingTask = await GermanCoachService.shared.generateWritingTask(
+            targetLevel: store.targetLevel,
+            vocabulary: store.vocabulary,
+            apiKey: store.geminiAPIKey
+        )
+        isLoadingWriting = false
+    }
+
+    private func submitWriting() async {
+        guard let task = writingTask else { return }
+        isGradingWriting = true
+        let result = await GermanCoachService.shared.gradeWriting(
+            task: task,
+            userText: writingText,
+            targetLevel: store.targetLevel,
+            apiKey: store.geminiAPIKey
+        )
+        writingGrade = result
+        for c in result.corrections.prefix(3) {
+            store.logMistake(said: c.original, better: c.corrected, reason: c.reason)
+        }
+        isGradingWriting = false
+    }
+
+    private func pickNewDrill() {
+        let pool = store.vocabulary.isEmpty
+            ? GermanCurriculum.starterVocabulary(for: store.targetLevel)
+            : store.vocabulary
+        let picked = Array(pool.shuffled().prefix(2)).map(\.displayGerman)
+        drillWords = picked
+        drillTense = ["Präsens (Present)", "Perfekt (Past)", "Futur I (Future)"].randomElement() ?? "Perfekt (Past)"
+        drillInput = ""
+        drillResult = nil
+    }
+
+    private func checkDrill() async {
+        isCheckingDrill = true
+        let res = await GermanCoachService.shared.checkSentenceDrill(
+            targetWords: drillWords,
+            tense: drillTense,
+            userSentence: drillInput,
+            targetLevel: store.targetLevel,
+            apiKey: store.geminiAPIKey
+        )
+        drillResult = res
+        if !res.isCorrect {
+            store.logMistake(said: drillInput, better: res.correctedSentence, reason: res.feedback)
+        }
+        isCheckingDrill = false
     }
 }

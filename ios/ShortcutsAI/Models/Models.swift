@@ -164,11 +164,161 @@ struct VocabWord: Codable, Identifiable, Equatable {
     }
 }
 
+enum NoteTag: String, CaseIterable, Codable, Identifiable {
+    case general = "General"
+    case journal = "Journal"
+    case email = "Email"
+    case grammar = "Grammar"
+    case speaking = "Speaking"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .general: return "note.text"
+        case .journal: return "book.closed.fill"
+        case .email: return "envelope.fill"
+        case .grammar: return "text.book.closed.fill"
+        case .speaking: return "mic.fill"
+        }
+    }
+
+    var templateTitle: String {
+        switch self {
+        case .general: return ""
+        case .journal: return "Mein Tagebuch"
+        case .email: return "E-Mail Entwurf"
+        case .grammar: return "Grammatik Notizen"
+        case .speaking: return "Sprech-Skript"
+        }
+    }
+
+    var templateBody: String {
+        switch self {
+        case .general:
+            return ""
+        case .journal:
+            return "Heute habe ich ...\nDanach bin ich ...\nAm Abend möchte ich ..."
+        case .email:
+            return "Sehr geehrte Damen und Herren,\n\nich schreibe Ihnen, weil ...\n\nMit freundlichen Grüßen\n"
+        case .grammar:
+            return "Regel:\n- \n\nBeispiele:\n1. \n2. "
+        case .speaking:
+            return "Thema:\n\nMein Satz 1: \nMein Satz 2: \nFrage an den Gesprächspartner: "
+        }
+    }
+}
+
 struct PersonalNote: Codable, Identifiable, Equatable {
     var id: UUID = UUID()
     var title: String
     var body: String
+    var tag: NoteTag = .general
     var updatedAt: Date = Date()
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, body, tag, updatedAt
+    }
+
+    init(id: UUID = UUID(), title: String, body: String, tag: NoteTag = .general, updatedAt: Date = Date()) {
+        self.id = id
+        self.title = title
+        self.body = body
+        self.tag = tag
+        self.updatedAt = updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
+        self.title = (try? c.decode(String.self, forKey: .title)) ?? ""
+        self.body = (try? c.decode(String.self, forKey: .body)) ?? ""
+        self.tag = (try? c.decode(NoteTag.self, forKey: .tag)) ?? .general
+        self.updatedAt = (try? c.decode(Date.self, forKey: .updatedAt)) ?? Date()
+    }
+}
+
+struct MistakeItem: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var saidGerman: String
+    var betterGerman: String
+    var reason: String
+    var createdAt: Date = Date()
+}
+
+struct RoleplayScenario: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let germanTitle: String
+    let subtitle: String
+    let icon: String
+    let prompt: String
+}
+
+struct WritingTask: Codable, Equatable {
+    var title: String
+    var scenario: String
+    var bulletPoints: [String]
+    var targetWordCount: Int
+
+    enum CodingKeys: String, CodingKey {
+        case title, scenario
+        case bulletPoints = "bullet_points"
+        case targetWordCount = "target_word_count"
+    }
+}
+
+struct WritingCorrection: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var original: String
+    var corrected: String
+    var reason: String
+
+    enum CodingKeys: String, CodingKey {
+        case original, corrected, reason
+    }
+
+    init(original: String, corrected: String, reason: String) {
+        self.original = original
+        self.corrected = corrected
+        self.reason = reason
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = UUID()
+        self.original = (try? c.decode(String.self, forKey: .original)) ?? ""
+        self.corrected = (try? c.decode(String.self, forKey: .corrected)) ?? ""
+        self.reason = (try? c.decode(String.self, forKey: .reason)) ?? ""
+    }
+}
+
+struct WritingGradeResult: Codable, Equatable {
+    var scorePercent: Int
+    var cefrEstimate: String
+    var summary: String
+    var correctedText: String
+    var corrections: [WritingCorrection]
+
+    enum CodingKeys: String, CodingKey {
+        case scorePercent = "score_percent"
+        case cefrEstimate = "cefr_estimate"
+        case summary
+        case correctedText = "corrected_text"
+        case corrections
+    }
+}
+
+struct SentenceDrillResult: Codable, Equatable {
+    var isCorrect: Bool
+    var correctedSentence: String
+    var feedback: String
+
+    enum CodingKeys: String, CodingKey {
+        case isCorrect = "is_correct"
+        case correctedSentence = "corrected_sentence"
+        case feedback
+    }
 }
 
 struct AgentToolAction: Codable, Equatable {
@@ -229,12 +379,14 @@ struct CoachReplyPayload: Codable {
     var germanReply: String
     var englishTranslation: String
     var correctionTip: String?
+    var correctedSentence: String?
     var toolActions: [AgentToolAction]?
 
     enum CodingKeys: String, CodingKey {
         case germanReply = "german_reply"
         case englishTranslation = "english_translation"
         case correctionTip = "correction_tip"
+        case correctedSentence = "corrected_sentence"
         case toolActions = "tool_actions"
     }
 }
@@ -415,6 +567,49 @@ enum GermanCurriculum {
             ]
         }
     }
+
+    static let roleplayScenarios: [RoleplayScenario] = [
+        RoleplayScenario(
+            id: "job-intro",
+            title: "Job / Werkstudent",
+            germanTitle: "Vorstellungsgespräch",
+            subtitle: "Introduce yourself & your skills",
+            icon: "briefcase.fill",
+            prompt: "Lass uns ein kurzes Vorstellungsgespräch als Werkstudent üben. Du bist der Interviewer — stell mir die erste Frage!"
+        ),
+        RoleplayScenario(
+            id: "doctor",
+            title: "At the Doctor",
+            germanTitle: "Beim Arzt",
+            subtitle: "Book appointment & describe symptoms",
+            icon: "cross.case.fill",
+            prompt: "Lass uns Rollenspiel machen: Ich bin beim Arzt und habe Halsschmerzen. Du bist der Arzt — fang an!"
+        ),
+        RoleplayScenario(
+            id: "cafe",
+            title: "Café & Bakery",
+            germanTitle: "Im Café",
+            subtitle: "Order coffee, ask politely & pay",
+            icon: "cup.and.saucer.fill",
+            prompt: "Lass uns Rollenspiel im Café machen. Du bist der Kellner und ich möchte etwas bestellen. Fang an!"
+        ),
+        RoleplayScenario(
+            id: "wg",
+            title: "Apartment / WG",
+            germanTitle: "Wohnungssuche",
+            subtitle: "Ask about rent, room & move-in",
+            icon: "house.fill",
+            prompt: "Lass uns Rollenspiel machen: Ich interessiere mich für ein WG-Zimmer. Du bist der Vermieter — fang an!"
+        ),
+        RoleplayScenario(
+            id: "colleague",
+            title: "Office Small Talk",
+            germanTitle: "Mit Kollegen",
+            subtitle: "Weekend plans & daily work chat",
+            icon: "person.2.fill",
+            prompt: "Lass uns Smalltalk im Büro üben! Du bist mein Kollege am Montagmorgen — frag mich nach meinem Wochenende."
+        )
+    ]
 
     static func grammarTopics(for level: GermanLevel) -> [GrammarTopic] {
         switch level {

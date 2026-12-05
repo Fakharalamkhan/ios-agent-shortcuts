@@ -40,6 +40,7 @@ final class GermanCoachService: Sendable {
           "german_reply": "Short 1-2 sentence reply in \(targetLevel.rawValue) German (correcting their sentence FIRST if they made a mistake, then answering).",
           "english_translation": "Short English translation.",
           "correction_tip": null OR "Very brief 1-line English explanation of the correction.",
+          "corrected_sentence": null OR "The clean corrected German version of what the user meant to say (ONLY if they made a German mistake).",
           "tool_actions": [
             {
               "type": "add_vocab|edit_vocab|delete_vocab|create_note|edit_note|delete_note",
@@ -78,7 +79,143 @@ final class GermanCoachService: Sendable {
                 ? "Add your Gemini API key in Settings (⚙️) to chat with your AI German coach."
                 : "Hi! How are you today?",
             correctionTip: keyMissing ? "Open Settings (⚙️) and paste your Gemini API key." : nil,
+            correctedSentence: nil,
             toolActions: []
+        )
+    }
+
+    // MARK: - 1c. Extract Vocabulary Words From a Personal Note
+
+    private struct ExtractedVocabWrapper: Codable {
+        var words: [VocabWord]
+    }
+
+    func extractVocabFromNote(
+        text: String,
+        targetLevel: GermanLevel,
+        existingVocab: [VocabWord],
+        apiKey: String
+    ) async -> [VocabWord] {
+        let existing = existingVocab.prefix(30).map(\.german).joined(separator: ", ")
+        let system = """
+        Extract up to 5 useful \(targetLevel.rawValue) German vocabulary words or phrases from the user's note that are NOT already in [\(existing)].
+        Return ONLY a strict JSON object:
+        {
+          "words": [
+            {
+              "german": "base word (without article)",
+              "article": "der | die | das | empty string",
+              "english": "English meaning",
+              "part_of_speech": "Noun | Verb | Adjective | Phrase",
+              "pronunciation": "Simple phonetic guide",
+              "present_example": "Short Präsens example",
+              "past_example": "Short Perfekt example",
+              "future_example": "Short Futur I example"
+            }
+          ]
+        }
+        Return ONLY valid JSON.
+        """
+        let contents: [[String: Any]] = [["role": "user", "parts": [["text": text]]]]
+        if let wrapped: ExtractedVocabWrapper = await callGemini(system: system, contents: contents, temperature: 0.3, apiKey: apiKey) {
+            return wrapped.words
+        }
+        return []
+    }
+
+    // MARK: - 1d. Daily Writing Task (Goethe/telc style) & Sentence Drill
+
+    func generateWritingTask(
+        targetLevel: GermanLevel,
+        vocabulary: [VocabWord],
+        apiKey: String
+    ) async -> WritingTask {
+        let vocabSample = vocabulary.prefix(10).map(\.displayGerman).joined(separator: ", ")
+        let system = """
+        Create one realistic Goethe/telc-style \(targetLevel.rawValue) German daily writing prompt (short email, message, or journal entry).
+        Optionally encourage using words like [\(vocabSample)].
+        Return ONLY a strict JSON object:
+        {
+          "title": "Short English/German title (e.g. Nachricht an einen Freund)",
+          "scenario": "1-2 clear sentences describing the situation in simple German + English hint.",
+          "bullet_points": ["Point 1 to include", "Point 2 to include", "Point 3 to include"],
+          "target_word_count": 45
+        }
+        Return ONLY valid JSON.
+        """
+        let contents: [[String: Any]] = [["role": "user", "parts": [["text": "Generate a \(targetLevel.rawValue) daily writing prompt."]]]]
+        if let task: WritingTask = await callGemini(system: system, contents: contents, temperature: 0.7, apiKey: apiKey) {
+            return task
+        }
+        return WritingTask(
+            title: "Nachricht an einen Freund",
+            scenario: "Du möchtest am Samstag einen Freund treffen. Schreib ihm eine kurze Nachricht auf Deutsch.",
+            bulletPoints: ["Sag, wann und wo ihr euch treffen könnt.", "Schlag eine Aktivität vor (z. B. Kaffee trinken).", "Frag, ob er Zeit hat."],
+            targetWordCount: 40
+        )
+    }
+
+    func gradeWriting(
+        task: WritingTask,
+        userText: String,
+        targetLevel: GermanLevel,
+        apiKey: String
+    ) async -> WritingGradeResult {
+        let system = """
+        You are an encouraging Goethe/telc \(targetLevel.rawValue) German writing examiner.
+        Evaluate the student's text against the task and give clear sentence-by-sentence corrections.
+        Return ONLY a strict JSON object:
+        {
+          "score_percent": 0 to 100 integer,
+          "cefr_estimate": "A1 | A2 | B1 | B2",
+          "summary": "1-2 short encouraging sentences on strengths & main focus.",
+          "corrected_text": "The full natural \(targetLevel.rawValue) corrected German version.",
+          "corrections": [
+            {"original": "mistaken phrase/sentence", "corrected": "natural German correction", "reason": "short 1-line explanation"}
+          ]
+        }
+        Return ONLY valid JSON.
+        """
+        let prompt = "Task: \(task.title) — \(task.scenario)\nBullet points: \(task.bulletPoints.joined(separator: "; "))\n\nStudent's German text:\n\(userText)"
+        let contents: [[String: Any]] = [["role": "user", "parts": [["text": prompt]]]]
+        if let result: WritingGradeResult = await callGemini(system: system, contents: contents, temperature: 0.25, apiKey: apiKey) {
+            return result
+        }
+        return WritingGradeResult(
+            scorePercent: 0,
+            cefrEstimate: targetLevel.rawValue,
+            summary: "Add your Gemini API key in Settings (⚙️) to get CEFR grading and sentence-by-sentence German corrections.",
+            correctedText: userText,
+            corrections: []
+        )
+    }
+
+    func checkSentenceDrill(
+        targetWords: [String],
+        tense: String,
+        userSentence: String,
+        targetLevel: GermanLevel,
+        apiKey: String
+    ) async -> SentenceDrillResult {
+        let system = """
+        You are a concise \(targetLevel.rawValue) German tutor checking a 1-sentence vocabulary drill.
+        Required words: \(targetWords.joined(separator: ", ")). Required tense: \(tense).
+        Return ONLY a strict JSON object:
+        {
+          "is_correct": true or false,
+          "corrected_sentence": "Best natural \(targetLevel.rawValue) German sentence using the required words & tense",
+          "feedback": "1 short encouraging sentence explaining what was great or what to fix."
+        }
+        Return ONLY valid JSON.
+        """
+        let contents: [[String: Any]] = [["role": "user", "parts": [["text": "Student sentence: \(userSentence)"]]]]
+        if let res: SentenceDrillResult = await callGemini(system: system, contents: contents, temperature: 0.2, apiKey: apiKey) {
+            return res
+        }
+        return SentenceDrillResult(
+            isCorrect: false,
+            correctedSentence: userSentence,
+            feedback: "Add your Gemini API key in Settings (⚙️) to check your sentence."
         )
     }
 
